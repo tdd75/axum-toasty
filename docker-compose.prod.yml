@@ -1,0 +1,95 @@
+services:
+  axum:
+    build: .
+    restart: unless-stopped
+    env_file: .env.prod
+    volumes:
+      - ./logs:/app/logs
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        : "$${JWT_SECRET:?}" "$${APP_URL:?}"
+        RUST_LOG=info,toasty_driver_postgresql=warn APP_HOST=0.0.0.0 exec /app/axum-toasty
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8000 && printf ''GET /api/v1/health/ HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'' >&3 && head -n1 <&3 | grep -q " 200 "'
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.30
+    restart: unless-stopped
+    environment:
+      - PUBLIC_HOST=${PUBLIC_HOST:?set PUBLIC_HOST in .env.prod}
+    volumes:
+      - ./deploy/nginx/templates:/etc/nginx/templates:ro
+      - ./deploy/nginx/entrypoint/40-certificates.sh:/docker-entrypoint.d/40-certificates.sh:ro
+      - ./data/certbot/conf:/etc/letsencrypt
+      - ./data/certbot/www:/var/www/certbot:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      default:
+      web:
+        # The frontend's server-side API calls go through nginx too.
+        aliases:
+          - api
+    depends_on:
+      - axum
+
+  certbot:
+    image: certbot/certbot:v5.10.0
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/run.sh"]
+    environment:
+      - PUBLIC_HOST=${PUBLIC_HOST:?set PUBLIC_HOST in .env.prod}
+      - CERTBOT_EMAIL=${CERTBOT_EMAIL:-}
+    volumes:
+      - ./deploy/certbot/run.sh:/run.sh:ro
+      - ./data/certbot/conf:/etc/letsencrypt
+      - ./data/certbot/www:/var/www/certbot
+    depends_on:
+      - nginx
+
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    env_file: .env.prod
+    volumes:
+      - ./data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+networks:
+  web:
+    external: true

@@ -1,0 +1,109 @@
+_version: 1
+authorization:
+  header_not_found: "Tiêu đề Authorization không được tìm thấy"
+  invalid_header: "Tiêu đề Authorization không hợp lệ"
+  invalid_token_format: "Định dạng token không hợp lệ"
+  invalid_token: "Token không hợp lệ"
+  user_not_found: "Không tìm thấy người dùng"
+  token_not_found: "Không tìm thấy token xác thực"
+  email_unverified: "Hãy xác nhận email để tiếp tục"
+  role_required: "Cần quyền %{role}"
+  role:
+    admin: "Quản trị viên"
+    user: "Người dùng"
+
+language:
+  invalid_header: "Tiêu đề Accept-Language không hợp lệ"
+
+auth:
+  account_disabled: "Tài khoản này đã bị khoá. Vui lòng liên hệ quản trị viên."
+  email_unverified: "Hãy xác nhận email trước khi đăng nhập. Chúng tôi vừa gửi mã mới tới %{email}."
+  recaptcha_failed: "Không xác minh được bạn không phải bot. Vui lòng tải lại trang rồi thử lại."
+  google_unavailable: "Đăng nhập Google chưa được cấu hình"
+  google_failed: "Đăng nhập Google thất bại"
+  email_not_registered: "Email chưa được đăng ký"
+  password_incorrect: "Mật khẩu không chính xác"
+  user_not_found: "Không tìm thấy người dùng"
+  user_not_authenticated: "Người dùng chưa được xác thực"
+  refresh_token_invalid: "Refresh token không hợp lệ hoặc đã hết hạn"
+  refresh_token_required: "Refresh token là bắt buộc"
+  access_token_not_found: "Không tìm thấy access token"
+  invalid_email_or_otp: "Email hoặc mã OTP không hợp lệ"
+  otp_expired: "Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."
+  otp_max_attempts_exceeded: "Đã vượt quá số lần thử (%{max}). Vui lòng yêu cầu mã OTP mới."
+
+user:
+  not_found: "Không tìm thấy người dùng"
+  not_found_with_id: "Không tìm thấy người dùng với id {{id}}"
+  email_already_in_use: "Địa chỉ email đã tồn tại"
+  invalid_id_format: "Định dạng ID người dùng không hợp lệ"
+  convert_model_failed: "Không thể chuyển đổi dữ liệu người dùng"
+  cannot_delete_self: "Không thể tự xoá tài khoản của chính bạn"
+  cannot_change_own_role: "Không thể tự đổi quyền của chính bạn"
+  cannot_disable_self: "Bạn không thể khoá tài khoản của chính mình"
+  validation:
+    email_required: "Email là bắt buộc"
+    email_invalid_format: "Định dạng email không hợp lệ"
+    password_required: "Mật khẩu là bắt buộc"
+    phone_invalid: "Số điện thoại không hợp lệ, cần có mã quốc gia (ví dụ +84912345678)"
+    role_invalid: "Quyền không hợp lệ"
+
+email:
+  greeting: "Chào %{name},"
+  greeting_anon: "Chào bạn,"
+  welcome:
+    subject: "Chào mừng bạn đến với Antaru"
+    body: "Tài khoản của bạn đã sẵn sàng. Bạn có thể tải tệp lên và mở chúng trên mọi thiết bị."
+    button: "Mở Antaru"
+    footer: "Bạn nhận được email này vì ai đó đã đăng ký Antaru bằng %{email}. Nếu không phải bạn, cứ bỏ qua nhé."
+  verify:
+    subject: "Xác nhận email của bạn"
+    body: "Nhập mã này ở trang đăng ký, hoặc bấm nút bên dưới, để xác nhận email và hoàn tất tạo tài khoản."
+    button: "Xác nhận email"
+    note: "Mã và liên kết dùng được trong %{hours} giờ. Nếu nút không mở được, hãy dán đường dẫn này vào trình duyệt: %{link}"
+    footer: "Nếu bạn không đăng ký Antaru, hãy bỏ qua email này."
+  reset:
+    subject: "Mã đặt lại mật khẩu Antaru"
+    body: "Nhập mã này để đặt mật khẩu mới. Mã hết hạn sau %{minutes} phút."
+    footer: "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không đổi."
+  prepare_failed: "Không thể chuẩn bị email"
+  send_failed: "Không thể gửi email"
+  service_unavailable: "Dịch vụ email không khả dụng"
+
+common:
+  request_body_must_be_json: "Nội dung yêu cầu phải là JSON object"
+  invalid_request_body: "Nội dung yêu cầu không hợp lệ: %{error}"
+  serialize_error_failed: "Không thể chuyển lỗi sang định dạng JSON"
+  internal_server_error: "Lỗi máy chủ nội bộ: %{error}"
+
+upload:
+  email_unverified: "Hãy xác thực email để nhận 2 GB lưu trữ tệp miễn phí"
+  storage_unavailable: "Chưa cấu hình nơi lưu trữ tệp"
+  invalid_type: "Loại tệp này không được phép"
+  invalid_size: "Tệp tối đa %{max}"
+  quota_exceeded: "Hết dung lượng: tài khoản này chỉ lưu tối đa %{quota}"
+  not_found: "Không tìm thấy tệp tải lên hoặc tệp đã được dùng"
+  file_missing: "Không tìm thấy tệp đã tải lên trong kho lưu trữ"
+
+file:
+  not_found: "Không tìm thấy tệp"
+  name_invalid: "Tên không được để trống, dài quá 255 ký tự hoặc chứa / hay \\"
+  export:
+    empty: "Chọn ít nhất một tệp"
+    started: "Đang chuẩn bị tệp"
+    progress: "Đã thêm %{done}/%{total} tệp"
+    completed: "Đã nén %{total} tệp"
+    failed: "Không thể tạo tệp zip"
+
+folder:
+  not_found: "Không tìm thấy thư mục"
+  move_into_itself: "Không thể di chuyển thư mục vào chính nó"
+
+task:
+  queue_unavailable: "Tác vụ nền không khả dụng"
+passkey:
+  invalid: "Không xác minh được passkey này. Hãy thử lại hoặc đăng nhập cách khác."
+  expired: "Yêu cầu passkey đã hết hạn. Hãy thử lại."
+  already_registered: "Passkey này đã được đăng ký"
+  not_found: "Không tìm thấy passkey"
+  default_name: "Passkey"

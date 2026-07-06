@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test"
+  short_description: "Validate coverage and add meaningful axum-toasty tests."
+  default_prompt: "Use $test to run make test-cov, inspect line coverage, add focused API/core tests for important uncovered behavior, and rerun coverage validation."

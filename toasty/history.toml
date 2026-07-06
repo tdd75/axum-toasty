@@ -1,0 +1,26 @@
+version = 1
+
+[[migrations]]
+id = 3866332410260957751
+name = "0000_init.sql"
+snapshot_name = "0000_snapshot.toml"
+
+[[migrations]]
+id = 5556168073533513345
+name = "0001_add_passkeys.sql"
+snapshot_name = "0001_snapshot.toml"
+
+[[migrations]]
+id = 5829820366256805052
+name = "0002_add_google_link.sql"
+snapshot_name = "0002_snapshot.toml"
+
+[[migrations]]
+id = 9041161342572118824
+name = "0003_add_user_status_and_quota.sql"
+snapshot_name = "0003_snapshot.toml"
+
+[[migrations]]
+id = 8255337418217047083
+name = "0004_add_folders.sql"
+snapshot_name = "0004_snapshot.toml"

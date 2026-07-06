@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feature"
+  short_description: "Implement features in axum-toasty using repository conventions."
+  default_prompt: "Use $feature to add a feature to axum-toasty end to end, including code, localization, tests, and validation."

@@ -1,0 +1,109 @@
+_version: 1
+authorization:
+  header_not_found: "Authorization header not found"
+  invalid_header: "Invalid Authorization header"
+  invalid_token_format: "Invalid token format"
+  invalid_token: "Invalid token"
+  user_not_found: "User not found"
+  token_not_found: "Authentication token not found"
+  email_unverified: "Confirm your email to continue"
+  role_required: "%{role} role is required"
+  role:
+    admin: "Admin"
+    user: "User"
+
+language:
+  invalid_header: "Invalid Accept-Language header"
+
+auth:
+  account_disabled: "This account has been locked. Contact an administrator."
+  email_unverified: "Confirm your email before signing in. We just sent a new code to %{email}."
+  recaptcha_failed: "We couldn't confirm you're not a bot. Please reload the page and try again."
+  google_unavailable: "Google sign-in is not configured"
+  google_failed: "Google sign-in failed"
+  email_not_registered: "Email has not been registered"
+  password_incorrect: "Password is incorrect"
+  user_not_found: "User not found"
+  user_not_authenticated: "User is not authenticated"
+  refresh_token_invalid: "Refresh token is invalid or expired"
+  refresh_token_required: "Refresh token is required"
+  access_token_not_found: "Access token not found"
+  invalid_email_or_otp: "Invalid email or OTP code"
+  otp_expired: "OTP code has expired. Please request a new one."
+  otp_max_attempts_exceeded: "Maximum attempts (%{max}) exceeded. Please request a new OTP code."
+
+user:
+  not_found: "User not found"
+  not_found_with_id: "User with id {{id}} not found"
+  email_already_in_use: "Email address already exists"
+  invalid_id_format: "Invalid user ID format"
+  convert_model_failed: "Failed to convert user model to DTO"
+  cannot_delete_self: "You cannot delete your own account"
+  cannot_change_own_role: "You cannot change your own role"
+  cannot_disable_self: "You cannot lock your own account"
+  validation:
+    email_required: "Email is required"
+    email_invalid_format: "Invalid email format"
+    password_required: "Password is required"
+    phone_invalid: "Invalid phone number; include the country code (e.g. +84912345678)"
+    role_invalid: "Invalid role"
+
+email:
+  greeting: "Hi %{name},"
+  greeting_anon: "Hi,"
+  welcome:
+    subject: "Welcome to Antaru"
+    body: "Your account is ready. You can upload files and open them from any device."
+    button: "Open Antaru"
+    footer: "You got this because someone signed up for Antaru with %{email}. If it wasn't you, just ignore it."
+  verify:
+    subject: "Confirm your email"
+    body: "Enter this code on the sign-up page, or press the button below, to confirm your email and finish setting up your account."
+    button: "Confirm email"
+    note: "The code and link work for %{hours} hours. If the button doesn't open, paste this into your browser: %{link}"
+    footer: "If you didn't sign up for Antaru, you can ignore this email."
+  reset:
+    subject: "Your Antaru reset code"
+    body: "Enter this code to set a new password. It expires in %{minutes} minutes."
+    footer: "If you didn't ask to reset your password, ignore this email. Your password won't change."
+  prepare_failed: "Failed to prepare email"
+  send_failed: "Failed to send email"
+  service_unavailable: "Email service unavailable"
+
+common:
+  request_body_must_be_json: "Request body must be a JSON object"
+  invalid_request_body: "Invalid request body: %{error}"
+  serialize_error_failed: "Failed to serialize error"
+  internal_server_error: "Internal Server Error: %{error}"
+
+upload:
+  email_unverified: "Verify your email to get 2 GB of free file storage"
+  storage_unavailable: "File storage is not configured"
+  invalid_type: "This file type is not allowed"
+  invalid_size: "File must be %{max} or smaller"
+  quota_exceeded: "Storage is full: this account can keep up to %{quota}"
+  not_found: "Upload not found or already used"
+  file_missing: "Uploaded file was not found in storage"
+
+file:
+  not_found: "File not found"
+  name_invalid: "Names can't be empty, longer than 255 characters or contain / or \\"
+  export:
+    empty: "Select at least one file"
+    started: "Preparing your files"
+    progress: "Added %{done}/%{total} files"
+    completed: "Zipped %{total} files"
+    failed: "Could not create the zip file"
+
+folder:
+  not_found: "Folder not found"
+  move_into_itself: "A folder cannot be moved into itself"
+
+task:
+  queue_unavailable: "Background tasks are not available"
+passkey:
+  invalid: "This passkey could not be verified. Try again or sign in another way."
+  expired: "The passkey request expired. Try again."
+  already_registered: "This passkey is already registered"
+  not_found: "Passkey not found"
+  default_name: "Passkey"

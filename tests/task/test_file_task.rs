@@ -1,0 +1,135 @@
+use std::sync::Mutex;
+
+use async_trait::async_trait;
+use axum_toasty::{
+    core::{
+        r#async::{messaging::MessageProducer, progress::ProgressReporter},
+        context::Context,
+    },
+    model::upload::Upload,
+    repository::upload_repository,
+    task::file_task::{export_files, generate_thumbnail},
+};
+use serde_json::Value;
+
+use crate::setup::app::TestApp;
+
+#[derive(Default)]
+struct RecordingProducer(Mutex<Vec<Value>>);
+
+#[async_trait]
+impl MessageProducer for RecordingProducer {
+    async fn publish_event_json(&self, json: &str, _destination: Option<&str>) -> eyre::Result<()> {
+        self.0.lock().unwrap().push(serde_json::from_str(json)?);
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn test_export_files_zips_and_reports_progress() {
+    let test_app = TestApp::spawn_app().await;
+    let storage = test_app.storage.clone().unwrap();
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let mut ids = Vec::new();
+    for name in ["a.txt", "b.txt", "skipped.txt"] {
+        let key = format!("file/7/{name}");
+        storage
+            .write(&key, b"data".to_vec(), "text/plain")
+            .await
+            .unwrap();
+        let upload = upload_repository::create(
+            &context,
+            Upload {
+                user_id: 7,
+                kind: "file".to_string(),
+                object_key: key,
+                name: Some(name.to_string()),
+                content_type: "text/plain".to_string(),
+                size: 4,
+                status: "attached".to_string(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        ids.push(upload.id);
+    }
+    context.commit().await.unwrap();
+
+    let producer = RecordingProducer::default();
+    let reporter = ProgressReporter::new(&producer, None, "task-1".to_string(), 7);
+    export_files(
+        test_app.db.clone(),
+        &storage,
+        &reporter,
+        "task-1",
+        7,
+        &ids[..2],
+        "en",
+    )
+    .await
+    .unwrap();
+
+    let events = producer.0.into_inner().unwrap();
+    let percents: Vec<_> = events
+        .iter()
+        .map(|e| e["data"]["percent"].clone())
+        .collect();
+    assert_eq!(percents, [0, 45, 90, 100]);
+    let last = &events.last().unwrap()["data"];
+    assert_eq!(last["status"], "completed");
+    assert!(
+        last["result"]["download_url"]
+            .as_str()
+            .unwrap()
+            .ends_with("export/7/task-1.zip")
+    );
+    assert!(storage.stat("export/7/task-1.zip").await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn test_generate_thumbnail_stores_small_image() {
+    let test_app = TestApp::spawn_app().await;
+    let storage = test_app.storage.clone().unwrap();
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(800, 400)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    storage
+        .write("file/7/photo.png", png.into_inner(), "image/png")
+        .await
+        .unwrap();
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let upload = upload_repository::create(
+        &context,
+        Upload {
+            user_id: 7,
+            kind: "file".to_string(),
+            object_key: "file/7/photo.png".to_string(),
+            content_type: "image/png".to_string(),
+            size: 1,
+            status: "attached".to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    context.commit().await.unwrap();
+
+    generate_thumbnail(test_app.db.clone(), &storage, upload.id)
+        .await
+        .unwrap();
+
+    let thumbnail = storage.read("thumb/file/7/photo.png.jpg").await.unwrap();
+    let thumbnail = image::load_from_memory(&thumbnail).unwrap();
+    assert_eq!((thumbnail.width(), thumbnail.height()), (320, 160));
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let upload = upload_repository::find_by_id(&context, upload.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        upload.thumbnail_key.as_deref(),
+        Some("thumb/file/7/photo.png.jpg")
+    );
+}

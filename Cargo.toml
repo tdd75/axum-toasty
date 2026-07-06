@@ -1,0 +1,71 @@
+[package]
+name = "axum-toasty"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "runbook"
+path = "src/config/bin/runbook.rs"
+
+[[bin]]
+name = "toasty"
+path = "src/config/bin/toasty.rs"
+
+[dependencies]
+axum = { version = "0.8.9", features = ["http2", "ws"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["trace", "cors"] }
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = "0.7.20"
+tokio-cron-scheduler = "0.15.1"
+async-trait = "0.1.92"
+futures = "0.3.34"
+futures-util = "0.3.34"
+utoipa = { version = "6.0.0", features = ["chrono"] }
+utoipa-swagger-ui = { version = "10.0.2", features = ["axum"] }
+toasty = { version = "0.11.0", features = ["migration", "postgresql", "sqlite"] }
+toasty-core = "0.11.0"
+toasty-cli = "0.11.0"
+eyre = "0.6.14"
+color-eyre = "0.6.5"
+clap = { version = "4.6.10", features = ["derive"] }
+http = "1.5.0"
+chrono = { version = "0.4.45", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_urlencoded = "0.7.1"
+form_urlencoded = "1.2.3"
+uuid = { version = "1.29.3", features = ["v4"] }
+regex = "1.13.2"
+rand = "0.10.4"
+reqwest = { version = "0.13.5", features = ["json", "form"] }
+tracing = "0.1.44"
+dotenvy = "0.15.7"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+tracing-appender = "0.2.5"
+tera = "2.4.0"
+rust-i18n = "4.2.4"
+strum = { version = "0.28.0", features = ["derive"] }
+redis = { version = "1.8.3", features = ["tokio-comp", "aio"] }
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+argon2 = "0.6.0"
+opendal = { version = "0.59.5", features = ["services-s3", "services-memory"] }
+lettre = { version = "0.11.24", default-features = false, features = [
+    "tokio1-native-tls",
+    "smtp-transport",
+    "builder",
+] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+opentelemetry = "0.33"
+opentelemetry_sdk = "0.33"
+opentelemetry-otlp = "0.33"
+opentelemetry-appender-tracing = "0.33"
+tracing-opentelemetry = "0.34"
+webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "conditional-ui"] }
+base64 = "0.22"
+webauthn-rs-core = "0.6.2"
+
+[dev-dependencies]
+tokio-tungstenite = "0.30.0"
+webauthn-authenticator-rs = { version = "0.6.2", features = ["softpasskey"] }

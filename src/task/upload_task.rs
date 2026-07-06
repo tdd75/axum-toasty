@@ -1,0 +1,31 @@
+use chrono::{Duration, Utc};
+use toasty::Db;
+
+use crate::{
+    constant::{UPLOAD_PENDING_TTL_HOURS, UPLOAD_STATUS_PENDING},
+    core::{context::Context, db::instrumented::InstrumentedDb},
+    repository::upload_repository,
+    util::storage::Storage,
+};
+
+pub async fn clean_pending_uploads(db: Db, storage: &Storage) -> eyre::Result<()> {
+    let txn = InstrumentedDb::from(db).begin_transaction().await?;
+    let context = Context::builder(txn).build();
+
+    let created_before = (Utc::now() - Duration::hours(UPLOAD_PENDING_TTL_HOURS)).to_rfc3339();
+    let uploads =
+        upload_repository::find_stale(&context, UPLOAD_STATUS_PENDING, &created_before).await?;
+
+    let mut deleted_keys = Vec::new();
+    for upload in uploads {
+        match storage.delete(&upload.object_key).await {
+            Ok(()) => deleted_keys.push(upload.object_key),
+            Err(error) => tracing::warn!("Failed to delete file {}: {}", upload.object_key, error),
+        }
+    }
+    upload_repository::delete_by_object_keys(&context, &deleted_keys).await?;
+    context.commit().await?;
+
+    tracing::info!("Cleaned {} pending uploads", deleted_keys.len());
+    Ok(())
+}

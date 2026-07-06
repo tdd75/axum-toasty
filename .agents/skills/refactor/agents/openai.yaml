@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refactor"
+  short_description: "Refactor axum-toasty code safely and idiomatically."
+  default_prompt: "Use $refactor to refactor axum-toasty code while preserving behavior, tests, and repository conventions."
