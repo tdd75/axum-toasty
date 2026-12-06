@@ -11,6 +11,9 @@ pub struct Claims {
     pub jti: String,
     /// `access` or `refresh`, so one can't stand in for the other.
     pub typ: String,
+    /// Signed in without "remember me": cookies end with the browser session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub session: bool,
 }
 
 pub const ACCESS_TOKEN: &str = "access";
@@ -22,6 +25,16 @@ pub fn encode_token(
     expires_delta: chrono::Duration,
     secret: &str,
 ) -> errors::Result<String> {
+    encode_session_token(sub, typ, expires_delta, secret, false)
+}
+
+pub fn encode_session_token(
+    sub: i32,
+    typ: &str,
+    expires_delta: chrono::Duration,
+    secret: &str,
+    session: bool,
+) -> errors::Result<String> {
     let now = Utc::now();
     let claims = Claims {
         sub,
@@ -29,6 +42,7 @@ pub fn encode_token(
         exp: (now + expires_delta).timestamp() as u64,
         jti: Uuid::new_v4().to_string(),
         typ: typ.to_string(),
+        session,
     };
     encode(
         &Header::default(),

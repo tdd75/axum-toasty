@@ -209,7 +209,7 @@ async fn seed_user(
         .map_err(RunbookError::internal_error)?;
     }
 
-    let (access, refresh) = auth_service::generate_token_pair(user.id)
+    let (access, refresh) = auth_service::generate_token_pair(user.id, true)
         .await
         .map_err(|error| RunbookError::internal_error(error.message))?;
     auth_service::create_refresh_token_record(context, user.id, &refresh, &HeaderMap::new())
@@ -236,6 +236,7 @@ fn bench_user(email: String) -> User {
         storage_quota_bytes: None,
         first_name: Some("Bench".to_string()),
         last_name: None,
+        display_name: None,
         phone: None,
         avatar: None,
         created_at: None,

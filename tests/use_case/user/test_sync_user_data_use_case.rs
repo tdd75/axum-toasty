@@ -17,6 +17,7 @@ mod sync_user_data_use_case_tests {
             role: "User".to_string(),
             first_name: Some("Test".to_string()),
             last_name: Some("User".to_string()),
+            display_name: None,
             phone: None,
             created_at: Some(chrono::Utc::now().to_rfc3339()),
             updated_at: Some(chrono::Utc::now().to_rfc3339()),

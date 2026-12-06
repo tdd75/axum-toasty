@@ -76,6 +76,45 @@ mod get_profile_tests {
     }
 
     #[tokio::test]
+    async fn test_profile_display_name_defaults_and_updates() {
+        let test_app = TestApp::spawn_app().await;
+        let client = Client::new();
+        let register_payload = json!({
+            "email": "display.name@example.com",
+            "password": "password123@"
+        });
+        let register_response = crate::setup::fixture::sign_up(&test_app, &register_payload).await;
+        let register_result = register_response.json::<Value>().await.unwrap();
+        let access_token = register_result.get("access").unwrap().as_str().unwrap();
+        let url = format!("http://{}/api/v1/user/profile/", test_app.base_url.as_str());
+
+        let profile = client
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", access_token))
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
+        assert_eq!(profile["display_name"], "display.name");
+
+        for (input, expected) in [("Nick", "Nick"), ("  ", "display.name")] {
+            let profile = client
+                .patch(&url)
+                .header("Authorization", format!("Bearer {}", access_token))
+                .json(&json!({ "display_name": input }))
+                .send()
+                .await
+                .unwrap()
+                .json::<Value>()
+                .await
+                .unwrap();
+            assert_eq!(profile["display_name"], expected);
+        }
+    }
+
+    #[tokio::test]
     async fn test_update_profile_api_success_for_authenticated_user() {
         // Arrange - Register a normal user and get access token
         let test_app = TestApp::spawn_app().await;
@@ -229,7 +268,7 @@ mod change_password_tests {
         .await
         .unwrap();
         context.commit().await.unwrap();
-        let (access, _) = axum_toasty::service::auth_service::generate_token_pair(user.id)
+        let (access, _) = axum_toasty::service::auth_service::generate_token_pair(user.id, true)
             .await
             .unwrap();
         let base = test_app.base_url.as_str();
@@ -402,6 +441,70 @@ mod login_tests {
             cookies.iter().any(|c| c.contains("refresh_token=")),
             "Should have refresh_token cookie"
         );
+        assert!(cookies.iter().all(|c| c.contains("Max-Age=")));
+    }
+
+    #[tokio::test]
+    async fn test_login_api_without_remember_sets_session_cookies() {
+        let test_app = TestApp::spawn_app().await;
+        let email = async {
+            let context = Context::builder(test_app.begin_transaction().await).build();
+            let dto = UserCreateDTO {
+                email: "session@example.com".to_string(),
+                password: "password123@".to_string(),
+                first_name: None,
+                last_name: None,
+                phone: None,
+                role: None,
+            };
+            let user = crate::setup::fixture::create_verified_user(&context, dto)
+                .await
+                .unwrap()
+                .data;
+            let _: () = context.commit().await?;
+            Ok::<String, eyre::Report>(user.email)
+        }
+        .await
+        .unwrap();
+        let client = Client::new();
+        let cookies = |response: &reqwest::Response| -> Vec<String> {
+            response
+                .headers()
+                .get_all("set-cookie")
+                .iter()
+                .map(|h| h.to_str().unwrap().to_string())
+                .collect()
+        };
+
+        let login = client
+            .post(format!("http://{}/api/v1/auth/login/", test_app.base_url))
+            .json(&json!({ "email": email, "password": "password123@", "remember": false }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(login.status(), StatusCode::OK);
+        let login_cookies = cookies(&login);
+        assert_eq!(login_cookies.len(), 2);
+        assert!(login_cookies.iter().all(|c| !c.contains("Max-Age")));
+
+        // The refreshed pair keeps the choice.
+        let refresh = login.json::<Value>().await.unwrap()["refresh"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let refreshed = client
+            .post(format!(
+                "http://{}/api/v1/auth/refresh-token/",
+                test_app.base_url
+            ))
+            .json(&json!({ "refresh_token": refresh }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(refreshed.status(), StatusCode::OK);
+        let refreshed_cookies = cookies(&refreshed);
+        assert_eq!(refreshed_cookies.len(), 2);
+        assert!(refreshed_cookies.iter().all(|c| !c.contains("Max-Age")));
     }
 
     #[tokio::test]

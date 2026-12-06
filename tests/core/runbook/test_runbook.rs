@@ -73,6 +73,7 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
             phone: None,
             first_name: None,
             last_name: None,
+            display_name: None,
         },
     )
     .await
@@ -98,6 +99,7 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
             phone: None,
             first_name: None,
             last_name: None,
+            display_name: None,
         },
     )
     .await

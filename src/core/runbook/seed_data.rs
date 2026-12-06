@@ -70,6 +70,7 @@ async fn create_admin_if_not_exists(context: &Context, email: &str) -> eyre::Res
         storage_quota_bytes: None,
         first_name: None,
         last_name: None,
+        display_name: None,
         phone: None,
         avatar: None,
         created_at: None,

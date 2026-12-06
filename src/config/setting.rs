@@ -65,7 +65,7 @@ pub struct Setting {
     pub admin_email: Option<String>,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
-    pub recaptcha_secret_key: Option<String>,
+    pub turnstile_secret_key: Option<String>,
     pub allowed_origins: Vec<String>,
     pub page_size_limit: Option<u64>,
     pub messaging: MessagingSetting,
@@ -159,7 +159,7 @@ impl Setting {
             admin_email: var("ADMIN_EMAIL").ok().filter(|s| !s.is_empty()),
             google_client_id: var("GOOGLE_CLIENT_ID").ok().filter(|s| !s.is_empty()),
             google_client_secret: var("GOOGLE_CLIENT_SECRET").ok().filter(|s| !s.is_empty()),
-            recaptcha_secret_key: var("RECAPTCHA_SECRET_KEY").ok().filter(|s| !s.is_empty()),
+            turnstile_secret_key: var("TURNSTILE_SECRET_KEY").ok().filter(|s| !s.is_empty()),
             allowed_origins: var("ALLOWED_ORIGINS")
                 .unwrap_or_else(|_| "*".to_string())
                 .split(',')

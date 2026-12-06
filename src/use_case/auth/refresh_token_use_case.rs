@@ -66,8 +66,9 @@ pub async fn execute(
         .await
         .map_err(ErrorDTO::map_internal_error)?;
 
-    // Generate new token pair
-    let (new_access, new_refresh) = auth_service::generate_token_pair(user.id).await?;
+    // Generate new token pair, keeping the "remember me" choice
+    let remember = auth_service::remembers(&refresh_token);
+    let (new_access, new_refresh) = auth_service::generate_token_pair(user.id, remember).await?;
 
     // Save new refresh token to database
     auth_service::create_refresh_token_record(context, user.id, &new_refresh, &headers).await?;
@@ -78,7 +79,7 @@ pub async fn execute(
     };
 
     let mut response_headers = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut response_headers, &new_access, &new_refresh);
+    auth_service::set_auth_cookies(&mut response_headers, &new_access, &new_refresh, remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::OK,

@@ -35,6 +35,7 @@ mod refresh_token_use_case_tests {
         let login_dto = LoginDTO {
             email: user.email.clone(),
             password: "password123@".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
         let login_response = login_use_case::execute(&context, login_dto, headers)
@@ -102,6 +103,7 @@ mod refresh_token_use_case_tests {
         let login_dto = LoginDTO {
             email: user.email.clone(),
             password: "password123@".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
         let login_response = login_use_case::execute(&context, login_dto, headers)
@@ -213,6 +215,7 @@ mod refresh_token_use_case_tests {
         let login_dto = LoginDTO {
             email: user.email.clone(),
             password: "password123@".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
         let login_response = login_use_case::execute(&context, login_dto, headers)
@@ -260,6 +263,7 @@ mod refresh_token_use_case_tests {
         let login_dto = LoginDTO {
             email: user.email.clone(),
             password: "password123@".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
         let login_response = login_use_case::execute(&context, login_dto, headers)

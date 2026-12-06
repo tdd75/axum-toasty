@@ -24,11 +24,7 @@ pub async fn execute(
         .map(|p| p.cred_id().clone())
         .collect();
 
-    let display_name = [user.first_name.as_deref(), user.last_name.as_deref()]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let display_name = user.resolved_display_name();
     let (mut options, state) = passkey_service::relying_party()?
         .start_passkey_registration(
             user_handle(user.id),

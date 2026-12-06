@@ -1,26 +1,22 @@
 use serde::Deserialize;
 
-const VERIFY_URL: &str = "https://www.google.com/recaptcha/api/siteverify";
-/// Google suggests 0.5 as a starting threshold for v3 scores.
-pub const MIN_SCORE: f64 = 0.5;
+const VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 #[derive(Debug, Deserialize)]
 struct VerifyResponse {
     success: bool,
     #[serde(default)]
-    score: f64,
-    #[serde(default)]
     action: String,
 }
 
 #[derive(Clone, Debug)]
-pub struct RecaptchaClient {
+pub struct TurnstileClient {
     http: reqwest::Client,
     secret: String,
     url: String,
 }
 
-impl RecaptchaClient {
+impl TurnstileClient {
     pub fn new(secret: String) -> Self {
         Self::with_url(secret, VERIFY_URL.to_string())
     }
@@ -33,7 +29,7 @@ impl RecaptchaClient {
         }
     }
 
-    /// True when Google accepts the token for this action with a human-like score.
+    /// True when Cloudflare accepts the token and it was issued for this action.
     pub async fn verify(
         &self,
         token: &str,
@@ -44,15 +40,12 @@ impl RecaptchaClient {
         if let Some(ip) = remote_ip {
             form.push(("remoteip", ip));
         }
-        let response: VerifyResponse = self
-            .http
-            .post(&self.url)
-            .form(&form)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        Ok(response.success && response.action == action && response.score >= MIN_SCORE)
+        let response = self.http.post(&self.url).form(&form).send().await?;
+        // Rejected tokens come back as 4xx with `success: false`; only 5xx means Cloudflare is down.
+        if response.status().is_server_error() {
+            eyre::bail!("Turnstile siteverify returned {}", response.status());
+        }
+        let response: VerifyResponse = response.json().await?;
+        Ok(response.success && response.action == action)
     }
 }

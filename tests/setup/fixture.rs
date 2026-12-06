@@ -16,6 +16,7 @@ pub async fn login_normal_user(context: &mut Context) -> (String, String) {
         role: "User".to_string(),
         first_name: Some("Normal".to_string()),
         last_name: Some("User".to_string()),
+        display_name: None,
         phone: None,
         id: 0,
         created_at: None,
@@ -27,7 +28,9 @@ pub async fn login_normal_user(context: &mut Context) -> (String, String) {
     };
     let user = user_repository::create(context, user).await.unwrap();
     context.user = Some(user.clone());
-    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id).await.unwrap();
+    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id, true)
+        .await
+        .unwrap();
     (access_token, refresh_token)
 }
 
@@ -45,6 +48,7 @@ pub async fn login_admin_user(context: &mut Context) -> (String, String) {
         role: "admin".to_string(),
         first_name: Some("Admin".to_string()),
         last_name: Some("User".to_string()),
+        display_name: None,
         phone: None,
         id: 0,
         created_at: None,
@@ -56,7 +60,9 @@ pub async fn login_admin_user(context: &mut Context) -> (String, String) {
     };
     let user = user_repository::create(context, user).await.unwrap();
     context.user = Some(user.clone());
-    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id).await.unwrap();
+    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id, true)
+        .await
+        .unwrap();
     (access_token, refresh_token)
 }
 

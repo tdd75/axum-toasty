@@ -18,7 +18,7 @@ language:
 auth:
   account_disabled: "This account has been locked. Contact an administrator."
   email_unverified: "Confirm your email before signing in. We just sent a new code to %{email}."
-  recaptcha_failed: "We couldn't confirm you're not a bot. Please reload the page and try again."
+  captcha_failed: "We couldn't confirm you're not a bot. Please reload the page and try again."
   google_unavailable: "Google sign-in is not configured"
   google_failed: "Google sign-in failed"
   email_not_registered: "Email has not been registered"

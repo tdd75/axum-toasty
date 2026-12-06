@@ -19,6 +19,7 @@ fn sample_user(id: i32, email: &str) -> User {
         role: "user".to_string(),
         first_name: Some("John".to_string()),
         last_name: Some("Doe".to_string()),
+        display_name: None,
         phone: Some("+1123456789".to_string()),
         created_at: Some(now.clone()),
         updated_at: Some(now),

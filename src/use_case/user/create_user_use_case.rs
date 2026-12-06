@@ -46,6 +46,7 @@ pub async fn execute(
         storage_quota_bytes: None,
         first_name: dto.first_name,
         last_name: dto.last_name,
+        display_name: None,
         phone,
         avatar: None,
         created_at: None,

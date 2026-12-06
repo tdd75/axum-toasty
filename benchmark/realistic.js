@@ -1,6 +1,6 @@
 // Simulates signed-in people using the Files app: open the page, browse, search,
 // preview, share, rename and now and then upload, with human pauses in between.
-// Sessions come from `runbook run bench-seed`, so login and reCAPTCHA are never hit.
+// Sessions come from `runbook run bench-seed`, so login and Turnstile are never hit.
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { SharedArray } from 'k6/data';

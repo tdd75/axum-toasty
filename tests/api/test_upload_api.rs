@@ -76,7 +76,7 @@ async fn test_unverified_user_has_no_session() {
     .await
     .unwrap();
     context.commit().await.unwrap();
-    let (token, _) = axum_toasty::service::auth_service::generate_token_pair(user.id)
+    let (token, _) = axum_toasty::service::auth_service::generate_token_pair(user.id, true)
         .await
         .unwrap();
 

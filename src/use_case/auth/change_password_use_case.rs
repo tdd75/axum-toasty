@@ -50,11 +50,13 @@ pub async fn execute(
         .map_err(ErrorDTO::map_internal_error)?;
 
     // Sign out every other device, then keep this one signed in with fresh tokens.
+    let remember =
+        auth_service::read_cookie(&headers, "refresh_token").is_none_or(auth_service::remembers);
     auth_service::revoke_sessions(context, user.id).await?;
-    let (access, refresh) = auth_service::generate_token_pair(user.id).await?;
+    let (access, refresh) = auth_service::generate_token_pair(user.id, remember).await?;
     auth_service::create_refresh_token_record(context, user.id, &refresh, &headers).await?;
     let mut cookies = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut cookies, &access, &refresh);
+    auth_service::set_auth_cookies(&mut cookies, &access, &refresh, remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::NO_CONTENT,

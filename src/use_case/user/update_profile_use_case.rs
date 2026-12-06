@@ -33,6 +33,7 @@ pub async fn execute(
         match field.as_str() {
             "first_name" => user.first_name = dto.first_name.clone(),
             "last_name" => user.last_name = dto.last_name.clone(),
+            "display_name" => user.display_name = dto.display_name.clone(),
             "phone" => {
                 user.phone = user_service::normalize_phone(dto.phone.as_deref(), &context.locale)?
             }
@@ -50,6 +51,8 @@ pub async fn execute(
             _ => {}
         }
     }
+
+    user.display_name = Some(user.resolved_display_name());
 
     // Update the user
     let updated_user = user_repository::update(context, user)

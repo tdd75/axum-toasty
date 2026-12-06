@@ -39,6 +39,7 @@ mod update_profile_use_case_tests {
             role: "User".to_string(),
             first_name: created_user.first_name.clone(),
             last_name: created_user.last_name.clone(),
+            display_name: None,
             phone: created_user.phone.clone(),
             created_at: created_user.created_at.clone(),
             updated_at: created_user.updated_at.clone(),
@@ -55,6 +56,7 @@ mod update_profile_use_case_tests {
         let update_dto = UpdateProfileDTO {
             first_name: Some("Jane".to_string()),
             last_name: Some("Smith".to_string()),
+            display_name: None,
             phone: Some("+19876543210".to_string()),
             avatar_upload_id: None,
         };
@@ -86,6 +88,7 @@ mod update_profile_use_case_tests {
         let update_dto = UpdateProfileDTO {
             first_name: Some("Test".to_string()),
             last_name: None,
+            display_name: None,
             phone: None,
             avatar_upload_id: None,
         };

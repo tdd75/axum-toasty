@@ -15,7 +15,7 @@ pub async fn execute(
     dto: ResendVerificationDTO,
     headers: HeaderMap,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
-    auth_service::check_recaptcha(context, &headers, "resend_verification").await?;
+    auth_service::check_turnstile(context, &headers, "resend_verification").await?;
     let user = user_service::find_by_email(context, &dto.email)
         .await?
         .filter(|u| u.email_verified_at.is_none());

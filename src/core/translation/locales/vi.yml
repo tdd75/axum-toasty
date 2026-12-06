@@ -18,7 +18,7 @@ language:
 auth:
   account_disabled: "Tài khoản này đã bị khoá. Vui lòng liên hệ quản trị viên."
   email_unverified: "Hãy xác nhận email trước khi đăng nhập. Chúng tôi vừa gửi mã mới tới %{email}."
-  recaptcha_failed: "Không xác minh được bạn không phải bot. Vui lòng tải lại trang rồi thử lại."
+  captcha_failed: "Không xác minh được bạn không phải bot. Vui lòng tải lại trang rồi thử lại."
   google_unavailable: "Đăng nhập Google chưa được cấu hình"
   google_failed: "Đăng nhập Google thất bại"
   email_not_registered: "Email chưa được đăng ký"

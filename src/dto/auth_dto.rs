@@ -7,6 +7,13 @@ use crate::model::user::User;
 pub struct LoginDTO {
     pub email: String,
     pub password: String,
+    /// Keeps the session after the browser closes; defaults to true.
+    #[serde(default = "remember_default")]
+    pub remember: bool,
+}
+
+fn remember_default() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -78,6 +85,7 @@ pub struct ProfileDTO {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    pub display_name: String,
     pub phone: Option<String>,
     pub avatar: Option<String>,
     pub role: String,
@@ -92,6 +100,7 @@ impl From<User> for ProfileDTO {
     fn from(model: User) -> Self {
         let has_password = crate::service::user_service::has_password(&model);
         ProfileDTO {
+            display_name: model.resolved_display_name(),
             id: model.id,
             email: model.email,
             first_name: model.first_name,
@@ -112,6 +121,8 @@ impl From<User> for ProfileDTO {
 pub struct UpdateProfileDTO {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    /// Blank resets it to the full name or the email's local part.
+    pub display_name: Option<String>,
     pub phone: Option<String>,
     /// Pending upload of kind `avatar`; `null` removes the avatar.
     pub avatar_upload_id: Option<i32>,

@@ -17,8 +17,8 @@ use crate::{
         user_repository,
     },
     util::{
-        jwt::{ACCESS_TOKEN, REFRESH_TOKEN, decode_token, encode_token},
-        recaptcha::RecaptchaClient,
+        jwt::{ACCESS_TOKEN, REFRESH_TOKEN, decode_token, encode_session_token, encode_token},
+        turnstile::TurnstileClient,
     },
 };
 
@@ -32,7 +32,11 @@ pub enum TokenType {
 // Token
 // ------------------------------------------------
 
-pub async fn generate_token_pair(user_id: i32) -> Result<(String, String), ErrorDTO> {
+/// `remember` off marks the refresh token so every rotation keeps session-only cookies.
+pub async fn generate_token_pair(
+    user_id: i32,
+    remember: bool,
+) -> Result<(String, String), ErrorDTO> {
     let setting = Setting::new();
 
     let access_token = encode_token(
@@ -43,11 +47,12 @@ pub async fn generate_token_pair(user_id: i32) -> Result<(String, String), Error
     )
     .map_err(ErrorDTO::map_internal_error)?;
 
-    let refresh_token = encode_token(
+    let refresh_token = encode_session_token(
         user_id,
         REFRESH_TOKEN,
         Duration::seconds(setting.jwt_refresh_token_expires),
         &setting.jwt_secret,
+        !remember,
     )
     .map_err(ErrorDTO::map_internal_error)?;
 
@@ -70,10 +75,10 @@ pub async fn start_session(
     user_id: i32,
     headers: &HeaderMap,
 ) -> Result<HeaderMap, ErrorDTO> {
-    let (access, refresh) = generate_token_pair(user_id).await?;
+    let (access, refresh) = generate_token_pair(user_id, true).await?;
     create_refresh_token_record(context, user_id, &refresh, headers).await?;
     let mut cookies = HeaderMap::new();
-    set_auth_cookies(&mut cookies, &access, &refresh);
+    set_auth_cookies(&mut cookies, &access, &refresh, true);
     Ok(cookies)
 }
 
@@ -196,22 +201,39 @@ pub fn get_client_ip(headers: &HeaderMap) -> Option<String> {
 // Cookie & Header Token
 // ------------------------------------------------
 
-pub fn set_auth_cookies(headers: &mut HeaderMap, access_token: &str, refresh_token: &str) {
+/// Without `remember`, the cookies have no Max-Age and end with the browser session.
+pub fn set_auth_cookies(
+    headers: &mut HeaderMap,
+    access_token: &str,
+    refresh_token: &str,
+    remember: bool,
+) {
     let setting = Setting::new();
 
     // Lax so links from other sites still open signed in.
     let cookie_attributes = "HttpOnly; SameSite=Lax; Secure";
+    let max_age = |seconds: i64| {
+        if remember {
+            format!("Max-Age={seconds}; ")
+        } else {
+            String::new()
+        }
+    };
 
     // Set access token cookie
     let access_cookie = format!(
-        "access_token={}; Max-Age={}; {}; Path=/",
-        access_token, setting.jwt_access_token_expires, cookie_attributes
+        "access_token={}; {}{}; Path=/",
+        access_token,
+        max_age(setting.jwt_access_token_expires),
+        cookie_attributes
     );
 
     // Set refresh token cookie
     let refresh_cookie = format!(
-        "refresh_token={}; Max-Age={}; {}; Path=/",
-        refresh_token, setting.jwt_refresh_token_expires, cookie_attributes
+        "refresh_token={}; {}{}; Path=/",
+        refresh_token,
+        max_age(setting.jwt_refresh_token_expires),
+        cookie_attributes
     );
 
     if let Ok(access_header_value) = HeaderValue::from_str(&access_cookie) {
@@ -221,6 +243,14 @@ pub fn set_auth_cookies(headers: &mut HeaderMap, access_token: &str, refresh_tok
     if let Ok(refresh_header_value) = HeaderValue::from_str(&refresh_cookie) {
         headers.append("set-cookie", refresh_header_value);
     }
+}
+
+/// Whether a refresh token was issued with "remember me"; unreadable tokens count as remembered.
+pub fn remembers(refresh_token: &str) -> bool {
+    let setting = Setting::new();
+    decode_token(refresh_token, REFRESH_TOKEN, &setting.jwt_secret)
+        .map(|claims| !claims.session)
+        .unwrap_or(true)
 }
 
 pub async fn extract_token_from_header_or_cookie(
@@ -453,41 +483,41 @@ pub async fn check_verify_code(
 }
 
 // ------------------------------------------------
-// reCAPTCHA
+// Cloudflare Turnstile
 // ------------------------------------------------
 
-pub const RECAPTCHA_HEADER: &str = "x-recaptcha-token";
+pub const TURNSTILE_HEADER: &str = "x-turnstile-token";
 
 /// Rejects likely bots on public auth forms; a no-op when no secret is configured.
-pub async fn check_recaptcha(
+pub async fn check_turnstile(
     context: &Context,
     headers: &HeaderMap,
     action: &str,
 ) -> Result<(), ErrorDTO> {
-    let Some(secret) = Setting::new().recaptcha_secret_key else {
+    let Some(secret) = Setting::new().turnstile_secret_key else {
         return Ok(());
     };
     let rejected = || {
         ErrorDTO::new(
             StatusCode::BAD_REQUEST,
-            t!("auth.recaptcha_failed", locale = context.locale.as_str()).to_string(),
+            t!("auth.captcha_failed", locale = context.locale.as_str()).to_string(),
         )
     };
     let token = headers
-        .get(RECAPTCHA_HEADER)
+        .get(TURNSTILE_HEADER)
         .and_then(|v| v.to_str().ok())
         .filter(|t| !t.is_empty())
         .ok_or_else(rejected)?;
     let ip = get_client_ip(headers);
-    match RecaptchaClient::new(secret)
+    match TurnstileClient::new(secret)
         .verify(token, action, ip.as_deref())
         .await
     {
         Ok(true) => Ok(()),
         Ok(false) => Err(rejected()),
-        // Google being unreachable should not lock everyone out.
+        // Cloudflare being unreachable should not lock everyone out.
         Err(e) => {
-            tracing::warn!("reCAPTCHA check skipped: {e}");
+            tracing::warn!("Turnstile check skipped: {e}");
             Ok(())
         }
     }

@@ -60,6 +60,7 @@ async fn seed_data_preserves_existing_admin() {
             refresh_tokens: toasty::Deferred::default(),
             phone: None,
             last_name: None,
+            display_name: None,
         },
     )
     .await

@@ -109,9 +109,9 @@ pub async fn sign_in(
     };
 
     auth_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
-    let (access, refresh) = auth_service::generate_token_pair(user.id).await?;
+    let (access, refresh) = auth_service::generate_token_pair(user.id, true).await?;
     auth_service::create_refresh_token_record(context, user.id, &refresh, headers).await?;
     let mut cookies = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut cookies, &access, &refresh);
+    auth_service::set_auth_cookies(&mut cookies, &access, &refresh, true);
     Ok(cookies)
 }

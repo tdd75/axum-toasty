@@ -28,6 +28,7 @@ mod login_use_case_tests {
         let dto = LoginDTO {
             email: user.email.clone(),
             password: "password123@".to_string(), // Default test password
+            remember: true,
         };
         let headers = HeaderMap::new();
 
@@ -49,6 +50,7 @@ mod login_use_case_tests {
         let dto = LoginDTO {
             email: "nonexistent@example.com".to_string(),
             password: "password123@".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
 
@@ -80,6 +82,7 @@ mod login_use_case_tests {
         let dto = LoginDTO {
             email: user.email.clone(),
             password: "wrong_password".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
 
@@ -111,6 +114,7 @@ mod login_use_case_tests {
         let dto = LoginDTO {
             email: user.email.clone(),
             password: "".to_string(),
+            remember: true,
         };
         let headers = HeaderMap::new();
 
@@ -142,6 +146,7 @@ mod login_use_case_tests {
         let dto = LoginDTO {
             email: "TEST@EXAMPLE.COM".to_string(),
             password: "password123@".to_string(),
+            remember: true,
         };
 
         let headers = HeaderMap::new();

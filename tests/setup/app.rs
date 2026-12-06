@@ -13,10 +13,10 @@ use toasty::Db;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-// Runs before the global Setting loads so a real .env cannot turn on reCAPTCHA in tests.
+// Runs before the global Setting loads so a real .env cannot turn on Turnstile in tests.
 static TEST_ENV: LazyLock<()> = LazyLock::new(|| {
     // SAFETY: set once, before any test reads the environment.
-    unsafe { std::env::set_var("RECAPTCHA_SECRET_KEY", "") };
+    unsafe { std::env::set_var("TURNSTILE_SECRET_KEY", "") };
     let _ = dotenv();
 });
 

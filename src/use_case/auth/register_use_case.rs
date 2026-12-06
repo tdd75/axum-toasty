@@ -18,7 +18,7 @@ pub async fn execute(
     dto: RegisterDTO,
     headers: HeaderMap,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
-    auth_service::check_recaptcha(context, &headers, "register").await?;
+    auth_service::check_turnstile(context, &headers, "register").await?;
     // Validate email format
     user_service::validate_email_format(&dto.email, &context.locale)?;
 

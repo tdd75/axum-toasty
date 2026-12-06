@@ -8,7 +8,7 @@ Local development defaults to PostgreSQL for application data and Redis as the m
 
 - Axum HTTP server with routes under `/api/v1/...`
 - Swagger UI at `/docs` and OpenAPI JSON at `/docs/openapi.json`
-- Auth flows: register, login, refresh token, logout, profile, change password, forgot password (email code → `verify-reset-otp` → `reset-password`). Registering returns `202` and emails a 6-digit code plus a confirmation link (both valid 24 hours); there is no session until the code is sent to `POST /api/v1/auth/verify-email-code/` (5 wrong tries void it) or the link is opened, and either signs the user in. Signing in to an unconfirmed account returns `403` and sends a fresh code and link, `POST /api/v1/auth/resend-verification/` (reCAPTCHA action `resend_verification`) does the same and always answers `204`, unconfirmed accounts get no reset code, and a new sign-up or Google sign-in for the same email replaces an unconfirmed account. Accounts without a password (the seeded admin) are the exception: Google sign-in or a reset code claims and confirms them. Users an admin creates get the same confirmation email and must confirm before signing in. Emails are stored trimmed and lowercased. Access and refresh JWTs carry a `typ` claim and are not interchangeable, and travel in `HttpOnly; Secure; SameSite=Lax` cookies. Each refresh rotates the refresh token; the old one stays valid for 30 more seconds so parallel requests or tabs refreshing at once all succeed; changing or resetting the password ends every other session (change password re-issues the current one)
+- Auth flows: register, login, refresh token, logout, profile, change password, forgot password (email code → `verify-reset-otp` → `reset-password`). Registering returns `202` and emails a 6-digit code plus a confirmation link (both valid 24 hours); there is no session until the code is sent to `POST /api/v1/auth/verify-email-code/` (5 wrong tries void it) or the link is opened, and either signs the user in. Signing in to an unconfirmed account returns `403` and sends a fresh code and link, `POST /api/v1/auth/resend-verification/` (Turnstile action `resend_verification`) does the same and always answers `204`, unconfirmed accounts get no reset code, and a new sign-up or Google sign-in for the same email replaces an unconfirmed account. Accounts without a password (the seeded admin) are the exception: Google sign-in or a reset code claims and confirms them. Users an admin creates get the same confirmation email and must confirm before signing in. Emails are stored trimmed and lowercased. Access and refresh JWTs carry a `typ` claim and are not interchangeable, and travel in `HttpOnly; Secure; SameSite=Lax` cookies. Login takes an optional `remember` (default `true`); `false` sets session cookies without `Max-Age`, and refreshes and password changes keep that choice through a `session` claim on the refresh token. Each refresh rotates the refresh token; the old one stays valid for 30 more seconds so parallel requests or tabs refreshing at once all succeed; changing or resetting the password ends every other session (change password re-issues the current one)
 - User search and CRUD endpoints
 - Presigned file uploads to S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO)
 - File storage sample: upload, list, download, delete, and previews, and zip export of selected files with live progress
@@ -87,7 +87,7 @@ Important variables:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` | `smtp.gmail.com`, `465`, `true` | SMTP server |
 | `SMTP_USER`, `SMTP_PASSWORD` | unset | SMTP credentials; the user is also the sender |
 | `RESEND_API_KEY`, `RESEND_FROM` | unset | Resend API key and verified sender, used when `MAIL_PROVIDER=resend` |
-| `RECAPTCHA_SECRET_KEY` | unset | reCAPTCHA v3 secret; when set, login, register and forgot password need a valid `X-Recaptcha-Token` header (score ≥ 0.5) |
+| `TURNSTILE_SECRET_KEY` | unset | Cloudflare Turnstile secret; when set, login, register and forgot password need a valid `X-Turnstile-Token` header issued for that action |
 | `ALLOWED_ORIGINS` | `*` | CORS origins |
 | `WORKER_POOL_SIZE` | `10` | Concurrent worker task slots |
 | `PAGE_SIZE_LIMIT` | unset | Optional maximum `page_size` accepted by paginated APIs |
@@ -161,7 +161,7 @@ Authenticated HTTP routes use `Authorization: Bearer <access_token>`.
 
 ### Users
 
-`/api/v1/user/` is admin-only CRUD. Users carry a `role` (`admin` or `user`), which admins set on create and can filter by with `?role=`; `PATCH /api/v1/user/{id}/` only edits `email`, `first_name`, `last_name` and `phone`. Each other admin action has its own endpoint, all admin-only and returning the updated user:
+`/api/v1/user/` is admin-only CRUD. Users carry a `role` (`admin` or `user`), which admins set on create and can filter by with `?role=`; `PATCH /api/v1/user/{id}/` only edits `email`, `first_name`, `last_name` and `phone`. Every user carries a `display_name`, set at creation to the full name or the email's local part; users change it through `PATCH /api/v1/user/profile/`, where a blank value resets it. Each other admin action has its own endpoint, all admin-only and returning the updated user:
 
 - `PUT /api/v1/user/{id}/password/` (`{password}`): sets a new password and ends every session.
 - `PUT /api/v1/user/{id}/status/` (`{active}`): `false` locks the account and ends every session; locked accounts get `403` on every sign-in method and `401` on refresh or with an existing access token.
@@ -390,7 +390,7 @@ Notes:
 
 The benchmark script expects the API to be running and logs in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` passed to k6; the seeded admin has no password, so set one through forgot password first.
 
-`benchmark/realistic.js` models signed-in people using the Files app with human pauses (open the page, browse folders, search, preview, share, rename, upload now and then). It never logs in, so reCAPTCHA stays on:
+`benchmark/realistic.js` models signed-in people using the Files app with human pauses (open the page, browse folders, search, preview, share, rename, upload now and then). It never logs in, so Turnstile stays on:
 
 1. `runbook run bench-seed --users 500 --files 30 --out bench-sessions.json` creates verified `bench-N@bench.invalid` users with folders, file records and a session each, and writes the sessions as JSON.
 2. `k6 run -e BASE_URL=https://example.com -e SESSIONS=bench-sessions.json -e VUS=200 benchmark/realistic.js` ramps to `VUS` people (`RAMP`, default `30s`) and holds them (`HOLD`, default `3m`). Set `API_URL` when the API is on another origin.

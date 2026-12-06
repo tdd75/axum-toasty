@@ -68,7 +68,7 @@ async fn test_google_sign_in_replaces_unverified_account() {
     )
     .await
     .unwrap();
-    let (_, refresh) = auth_service::generate_token_pair(squatter.id)
+    let (_, refresh) = auth_service::generate_token_pair(squatter.id, true)
         .await
         .unwrap();
     auth_service::create_refresh_token_record(&context, squatter.id, &refresh, &HeaderMap::new())

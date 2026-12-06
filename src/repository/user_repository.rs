@@ -140,11 +140,13 @@ pub async fn create(context: &Context, user: User) -> Result<User> {
         user.role.clone()
     };
 
+    let display_name = Some(user.resolved_display_name());
     let user = User::create()
         .email(user.email)
         .password(user.password)
         .first_name(user.first_name)
         .last_name(user.last_name)
+        .display_name(display_name)
         .phone(user.phone)
         .avatar(user.avatar)
         .role(role)
@@ -175,6 +177,7 @@ pub async fn update(context: &Context, mut user: User) -> Result<User> {
     let password = user.password.clone();
     let first_name = user.first_name.clone();
     let last_name = user.last_name.clone();
+    let display_name = user.display_name.clone();
     let phone = user.phone.clone();
     let avatar = user.avatar.clone();
     let created_at = user.created_at.clone();
@@ -192,6 +195,7 @@ pub async fn update(context: &Context, mut user: User) -> Result<User> {
         .password(password)
         .first_name(first_name)
         .last_name(last_name)
+        .display_name(display_name)
         .phone(phone)
         .avatar(avatar)
         .created_at(created_at)

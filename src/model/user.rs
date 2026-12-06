@@ -13,6 +13,8 @@ pub struct User {
 
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    /// Falls back to the full name, then the email's local part, when unset.
+    pub display_name: Option<String>,
     pub phone: Option<String>,
     pub avatar: Option<String>,
 
@@ -40,6 +42,31 @@ pub struct User {
 
     #[has_many(pair = user)]
     pub refresh_tokens: toasty::Deferred<Vec<crate::model::refresh_token::RefreshToken>>,
+}
+
+impl User {
+    /// The stored display name, else the full name, else the email's local part.
+    pub fn resolved_display_name(&self) -> String {
+        let set = |value: &Option<String>| {
+            value
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+        };
+        if let Some(name) = set(&self.display_name) {
+            return name;
+        }
+        let full = [set(&self.first_name), set(&self.last_name)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !full.is_empty() {
+            return full;
+        }
+        self.email.split('@').next().unwrap_or_default().to_string()
+    }
 }
 
 pub fn test_default() -> User {

@@ -22,7 +22,7 @@ pub async fn execute(
     dto: ForgotPasswordDTO,
     headers: &HeaderMap,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
-    auth_service::check_recaptcha(context, headers, "forgot_password").await?;
+    auth_service::check_turnstile(context, headers, "forgot_password").await?;
     // Validate email format
     user_service::validate_email_format(&dto.email, &context.locale)?;
 

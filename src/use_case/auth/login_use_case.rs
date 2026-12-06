@@ -16,7 +16,7 @@ pub async fn execute(
     dto: LoginDTO,
     headers: HeaderMap,
 ) -> Result<ResponseDTO<TokenPairDTO>, ErrorDTO> {
-    auth_service::check_recaptcha(context, &headers, "login").await?;
+    auth_service::check_turnstile(context, &headers, "login").await?;
     let user = user_service::find_by_email(context, &dto.email)
         .await?
         .ok_or_else(|| {
@@ -54,7 +54,8 @@ pub async fn execute(
         ));
     }
 
-    let (access, refresh): (String, String) = auth_service::generate_token_pair(user.id).await?;
+    let (access, refresh): (String, String) =
+        auth_service::generate_token_pair(user.id, dto.remember).await?;
 
     // Save refresh token to database
     auth_service::create_refresh_token_record(context, user.id, &refresh, &headers).await?;
@@ -65,7 +66,7 @@ pub async fn execute(
     };
 
     let mut response_headers = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut response_headers, &access, &refresh);
+    auth_service::set_auth_cookies(&mut response_headers, &access, &refresh, dto.remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::OK,

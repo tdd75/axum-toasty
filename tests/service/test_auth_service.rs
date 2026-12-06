@@ -13,7 +13,7 @@ mod auth_service_tests {
     #[tokio::test]
     async fn test_generate_token_pair_success() {
         let user_id = 123;
-        let result = generate_token_pair(user_id).await;
+        let result = generate_token_pair(user_id, true).await;
 
         assert!(result.is_ok());
         let (access_token, refresh_token) = result.unwrap();
@@ -26,7 +26,7 @@ mod auth_service_tests {
     #[tokio::test]
     async fn test_generate_token_pair_tokens_are_valid() {
         let user_id = 456;
-        let result = generate_token_pair(user_id).await;
+        let result = generate_token_pair(user_id, true).await;
 
         assert!(result.is_ok());
         let (access_token, refresh_token) = result.unwrap();
@@ -49,8 +49,8 @@ mod auth_service_tests {
         let user_id1 = 111;
         let user_id2 = 222;
 
-        let result1 = generate_token_pair(user_id1).await;
-        let result2 = generate_token_pair(user_id2).await;
+        let result1 = generate_token_pair(user_id1, true).await;
+        let result2 = generate_token_pair(user_id2, true).await;
 
         assert!(result1.is_ok());
         assert!(result2.is_ok());
@@ -66,12 +66,12 @@ mod auth_service_tests {
     async fn test_generate_token_pair_multiple_calls() {
         let user_id = 789;
 
-        let result1 = generate_token_pair(user_id).await;
+        let result1 = generate_token_pair(user_id, true).await;
 
         // Wait a bit to ensure different timestamps
         tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
 
-        let result2 = generate_token_pair(user_id).await;
+        let result2 = generate_token_pair(user_id, true).await;
 
         assert!(result1.is_ok());
         assert!(result2.is_ok());

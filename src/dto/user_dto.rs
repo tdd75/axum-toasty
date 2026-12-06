@@ -8,11 +8,13 @@ pub struct UserSimpleDTO {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    pub display_name: String,
 }
 
 impl From<User> for UserSimpleDTO {
     fn from(model: User) -> Self {
         UserSimpleDTO {
+            display_name: model.resolved_display_name(),
             id: model.id,
             email: model.email,
             first_name: model.first_name,
@@ -27,6 +29,7 @@ pub struct UserDTO {
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
+    pub display_name: String,
     pub phone: Option<String>,
     pub avatar: Option<String>,
     pub role: String,
@@ -73,6 +76,7 @@ pub struct UserWithRelations {
 impl From<UserWithRelations> for UserDTO {
     fn from(input: UserWithRelations) -> Self {
         UserDTO {
+            display_name: input.model.resolved_display_name(),
             id: input.model.id,
             email: input.model.email,
             first_name: input.model.first_name,
