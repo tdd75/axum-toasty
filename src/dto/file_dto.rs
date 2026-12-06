@@ -11,10 +11,12 @@ pub struct FileSearchParamsDTO {
     pub page_size: Option<u64>,
     /// One of `name`, `size`, `created_at`; prefix `-` for descending. Newest first by default.
     pub order_by: Option<String>,
-    /// Lists this folder's files; the top level when absent. Ignored while searching by `name`.
+    /// Lists this folder's files; the top level when absent. Ignored while searching by `name` or `ext`.
     pub folder_id: Option<i32>,
     /// Case-insensitive part of the file name, matched across every folder.
     pub name: Option<String>,
+    /// File extension such as `pdf`, matched case-insensitively across every folder.
+    pub ext: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -109,6 +111,8 @@ pub struct FileListDTO {
     pub count: usize,
     /// Bytes stored by the user, including uploads in progress.
     pub used_bytes: u64,
+    /// Extensions of the user's files, most common first.
+    pub extensions: Vec<String>,
     pub quota_bytes: Option<u64>,
 }
 

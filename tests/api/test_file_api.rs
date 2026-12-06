@@ -254,6 +254,32 @@ async fn test_file_search_by_name() {
 }
 
 #[tokio::test]
+async fn test_file_search_by_extension() {
+    let (test_app, token) = setup().await;
+    insert_files(
+        &test_app,
+        &[("a.PDF", 1), ("b.pdf", 1), ("c.txt", 1), ("pdf", 1)],
+    )
+    .await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?ext=pdf").await,
+        ["b.pdf", "a.PDF"]
+    );
+    let list: Value = client
+        .get(url(&test_app, "/file/"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list["extensions"], serde_json::json!(["pdf", "txt"]));
+}
+
+#[tokio::test]
 async fn test_file_search_matches_decomposed_accents() {
     let (test_app, token) = setup().await;
     // macOS sends names with decomposed accents (NFD); searches arrive composed (NFC).

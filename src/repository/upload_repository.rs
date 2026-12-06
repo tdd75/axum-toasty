@@ -149,6 +149,7 @@ pub async fn search_by_user(
     kind: &str,
     folder: Option<Option<i32>>,
     name: Option<&str>,
+    extension: Option<&str>,
     order_by: &[(UploadOrderByField, SortOrder)],
     page: Option<u64>,
     page_size: Option<u64>,
@@ -169,8 +170,11 @@ pub async fn search_by_user(
         Some(None) => query = query.filter(Upload::fields().folder_id().is_none()),
         None => {}
     }
-    if let Some(name) = name {
-        let pattern = format!("%{}%", escape_like(&nfc(name)));
+    let patterns = [
+        name.map(|name| format!("%{}%", escape_like(&nfc(name)))),
+        extension.map(|extension| format!("%.{}", escape_like(&nfc(extension)))),
+    ];
+    for pattern in patterns.into_iter().flatten() {
         // Postgres needs ILIKE to ignore case; SQLite's LIKE already does.
         query = if txn.capability().native_ilike {
             query.filter(Upload::fields().name().ilike(pattern))
@@ -313,8 +317,49 @@ pub async fn find_attached_without_thumbnail(context: &Context, kind: &str) -> R
 
 /// Bytes a user holds for a kind, counting uploads still in progress.
 pub async fn used_bytes(context: &Context, user_id: i32, kind: &str) -> Result<u64> {
+    let uploads = counted_uploads(context, user_id, kind).await?;
+    Ok(uploads.iter().map(|upload| upload.size.max(0) as u64).sum())
+}
+
+/// Bytes used, as for quotas, and the extensions of attached uploads, most common first.
+pub async fn used_bytes_and_extensions(
+    context: &Context,
+    user_id: i32,
+    kind: &str,
+) -> Result<(u64, Vec<String>)> {
+    let uploads = counted_uploads(context, user_id, kind).await?;
+    let used = uploads.iter().map(|upload| upload.size.max(0) as u64).sum();
+    let mut counts = std::collections::HashMap::<String, usize>::new();
+    for upload in &uploads {
+        if upload.status != crate::constant::UPLOAD_STATUS_ATTACHED {
+            continue;
+        }
+        if let Some(extension) = upload.name.as_deref().and_then(extension_of) {
+            *counts.entry(extension).or_default() += 1;
+        }
+    }
+    let mut extensions: Vec<_> = counts.into_iter().collect();
+    extensions.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok((
+        used,
+        extensions
+            .into_iter()
+            .map(|(extension, _)| extension)
+            .collect(),
+    ))
+}
+
+fn extension_of(name: &str) -> Option<String> {
+    let (stem, extension) = name.rsplit_once('.')?;
+    (!stem.is_empty()
+        && (1..=10).contains(&extension.chars().count())
+        && extension.chars().all(char::is_alphanumeric))
+    .then(|| extension.to_lowercase())
+}
+
+async fn counted_uploads(context: &Context, user_id: i32, kind: &str) -> Result<Vec<Upload>> {
     let mut txn = context.txn();
-    let uploads = Query::<List<Upload>>::all()
+    Ok(Query::<List<Upload>>::all()
         .filter(Upload::fields().user_id().eq(user_id))
         .filter(Upload::fields().kind().eq(kind))
         .filter(Upload::fields().status().in_list(vec![
@@ -322,8 +367,7 @@ pub async fn used_bytes(context: &Context, user_id: i32, kind: &str) -> Result<u
             crate::constant::UPLOAD_STATUS_PENDING.to_string(),
         ]))
         .exec(&mut txn)
-        .await?;
-    Ok(uploads.iter().map(|upload| upload.size.max(0) as u64).sum())
+        .await?)
 }
 
 #[derive(Debug, Default, Clone, Copy)]

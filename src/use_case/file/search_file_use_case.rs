@@ -24,15 +24,22 @@ pub async fn execute(
         .as_deref()
         .map(str::trim)
         .filter(|name| !name.is_empty());
-    if name.is_none() {
+    let extension = dto
+        .ext
+        .as_deref()
+        .map(|ext| ext.trim().trim_start_matches('.'))
+        .filter(|ext| !ext.is_empty());
+    let everywhere = name.is_some() || extension.is_some();
+    if !everywhere {
         folder_service::ensure_target(context, dto.folder_id).await?;
     }
     let (uploads, count) = upload_repository::search_by_user(
         context,
         user_id,
         UploadKind::File.as_ref(),
-        name.is_none().then_some(dto.folder_id),
+        (!everywhere).then_some(dto.folder_id),
         name,
+        extension,
         &parse_file_order_by(dto.order_by.as_deref()),
         dto.page,
         dto.page_size,
@@ -44,15 +51,17 @@ pub async fn execute(
     for upload in uploads {
         items.push(upload_service::file_dto(context, upload).await?);
     }
-    let used_bytes = upload_repository::used_bytes(context, user_id, UploadKind::File.as_ref())
-        .await
-        .map_err(ErrorDTO::map_internal_error)?;
+    let (used_bytes, extensions) =
+        upload_repository::used_bytes_and_extensions(context, user_id, UploadKind::File.as_ref())
+            .await
+            .map_err(ErrorDTO::map_internal_error)?;
     Ok(ResponseDTO::new(
         StatusCode::OK,
         FileListDTO {
             items,
             count,
             used_bytes,
+            extensions,
             quota_bytes: upload_service::quota_for(user, UploadKind::File),
         },
     ))
