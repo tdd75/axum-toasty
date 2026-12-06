@@ -7,3 +7,4 @@ target/
 data/
 logs/
 .env.prod
+.env.dev

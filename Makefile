@@ -9,7 +9,9 @@ endif
 
 MIGRATION_NAME_ARG := $(if $(name),--name $(name),)
 BACKUP_KEY_ARG := $(if $(key),--key $(key),)
-PROD_COMPOSE := docker compose --env-file .env.prod -f docker-compose.prod.yml
+# Env file of the docker stack; .env sets ENV_FILE=.env.dev to run the same stack locally.
+export ENV_FILE := $(or $(ENV_FILE),.env.prod)
+PROD_COMPOSE := docker compose --env-file $(ENV_FILE) -f docker-compose.prod.yml
 
 # Default target
 .PHONY: all
@@ -156,9 +158,9 @@ deploy:
 	$(PROD_COMPOSE) build axum
 	$(PROD_COMPOSE) up -d --no-recreate postgres redis
 	$(PROD_COMPOSE) run --rm --no-deps axum bash -c 'toasty migration apply && /app/runbook run seed'
-	scripts/rollout.sh axum --env-file .env.prod -f docker-compose.prod.yml
-	$(PROD_COMPOSE) up -d --no-recreate --no-deps nginx certbot
+	$(PROD_COMPOSE) up -d --no-deps nginx certbot
 	$(PROD_COMPOSE) exec -T nginx sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null && nginx -t -q && nginx -s reload'
+	scripts/rollout.sh axum backend 8000 --env-file $(ENV_FILE) -f docker-compose.prod.yml
 
 .PHONY: prod-db-backup
 prod-db-backup:

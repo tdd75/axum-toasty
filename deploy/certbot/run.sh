@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ "${CERTBOT_ENABLED:-true}" != true ]; then
+    echo "certbot: disabled, nginx keeps its self-signed certificate"
+    exec tail -f /dev/null
+fi
+
 host="${PUBLIC_HOST:?set PUBLIC_HOST}"
 webroot=/var/www/certbot
 email_args="--register-unsafely-without-email"

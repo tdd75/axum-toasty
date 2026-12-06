@@ -3,19 +3,20 @@ map $http_upgrade $connection_upgrade {
     ''      '';
 }
 
-# Re-resolved at runtime so nginx starts without the apps and follows rollouts.
+# Re-resolved at runtime so nginx starts without the apps.
 resolver 127.0.0.11 valid=5s ipv6=off;
 
 # Reuses connections instead of opening one per request.
 upstream backend {
     zone backend 64k;
-    server axum:8000 resolve;
+    # scripts/rollout.sh points this at the live container.
+    include /etc/nginx/upstreams/backend.conf;
     keepalive 64;
 }
 
 upstream frontend {
     zone frontend 64k;
-    server frontend:3000 resolve;
+    include /etc/nginx/upstreams/frontend.conf;
     keepalive 32;
 }
 
