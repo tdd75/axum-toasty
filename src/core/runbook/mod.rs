@@ -1,3 +1,4 @@
+mod benchmark_data;
 mod database_backup;
 mod delete_refresh_tokens_by_email;
 mod generate_thumbnails;

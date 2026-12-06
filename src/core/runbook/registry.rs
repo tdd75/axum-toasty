@@ -10,6 +10,7 @@ use crate::{
 
 use super::{
     Runbook, RunbookError, RunbookExecutionResult, RunbookMetadata,
+    benchmark_data::{BenchCleanup, BenchSeed},
     database_backup::{BackupDatabase, ListBackups, RestoreDatabase},
     delete_refresh_tokens_by_email::DeleteRefreshTokensByEmail,
     generate_thumbnails::GenerateThumbnails,
@@ -24,6 +25,8 @@ fn all() -> Vec<Box<dyn Runbook>> {
         Box::new(BackupDatabase),
         Box::new(RestoreDatabase),
         Box::new(ListBackups),
+        Box::new(BenchSeed),
+        Box::new(BenchCleanup),
     ]
 }
 

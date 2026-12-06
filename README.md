@@ -390,6 +390,12 @@ Notes:
 
 The benchmark script expects the API to be running and logs in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` passed to k6; the seeded admin has no password, so set one through forgot password first.
 
+`benchmark/realistic.js` models signed-in people using the Files app with human pauses (open the page, browse folders, search, preview, share, rename, upload now and then). It never logs in, so reCAPTCHA stays on:
+
+1. `runbook run bench-seed --users 500 --files 30 --out bench-sessions.json` creates verified `bench-N@bench.invalid` users with folders, file records and a session each, and writes the sessions as JSON.
+2. `k6 run -e BASE_URL=https://example.com -e SESSIONS=bench-sessions.json -e VUS=200 benchmark/realistic.js` ramps to `VUS` people (`RAMP`, default `30s`) and holds them (`HOLD`, default `3m`). Set `API_URL` when the API is on another origin.
+3. `runbook run bench-cleanup` deletes every `bench-*@bench.invalid` user with their sessions, folders, files and stored objects.
+
 ## Deployment Notes
 
 The repo includes a `Dockerfile`, `docker-compose.prod.yml`, and the nginx/certbot files under `deploy/`. Treat them as a deployment starting point rather than the default local path. Review environment variables, bootstrap commands, and enabled broker services before using them in production.
@@ -404,7 +410,7 @@ make deploy        # later releases: no downtime
 
 `make deploy` builds the image while the old container keeps serving, runs migrations and the seed in a one-off container, then `scripts/rollout.sh` starts a new axum container next to the old one, waits until its healthcheck (`GET /api/v1/health/`) passes and stops the old one with `SIGTERM` (in-flight requests finish). If the new container never becomes healthy it is removed and the old one keeps running. nginx retries a request on the other container when one goes away and reloads its config in place. Because old and new code briefly run side by side, migrations must stay backward compatible: add columns or tables in one release, drop or rename them in a later one. Scheduled jobs may run twice during that short overlap.
 
-- nginx is the only public entry point (`80`, `443`). It serves `PUBLIC_HOST` over HTTPS, redirects HTTP to HTTPS, routes `/api/*`, `/ws/*` and `/docs` to axum, and everything else to `frontend:3000`.
+- nginx is the only public entry point (`80`, `443`). It serves `PUBLIC_HOST` over HTTPS, redirects HTTP to HTTPS, routes `/api/*`, `/ws/*` and `/docs` to axum, and everything else to `frontend:3000`. Upstreams keep idle keepalive connections and re-resolve `axum` and `frontend` at runtime, so nginx starts without them and follows rollouts.
 - Services deployed separately share the external Docker network `web` (`make docker-prod` creates it). The frontend is expected there as `frontend:3000`; if it is not running, non-API paths return `502` while the API keeps working. nginx joins `web` with the alias `api` and proxies port `8000` to axum, so other services call the API as `http://api:8000` and get the same failover during a rollout.
 - certbot issues and renews the Let's Encrypt certificate through the webroot challenge. A bare IPv4 `PUBLIC_HOST` gets a short-lived (~6 day) IP certificate; a domain gets a regular one. nginx starts with a temporary self-signed certificate and reloads automatically once the real one is in `data/certbot/`.
 - FE and BE share one origin, so the `Secure; SameSite=Strict` auth cookies work without CORS.
