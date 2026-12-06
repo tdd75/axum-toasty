@@ -65,6 +65,7 @@ tracing-opentelemetry = "0.34"
 webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "conditional-ui"] }
 base64 = "0.22"
 webauthn-rs-core = "0.6.2"
+mimalloc = "0.1.52"
 
 [dev-dependencies]
 tokio-tungstenite = "0.30.0"

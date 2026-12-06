@@ -14,7 +14,7 @@ pub async fn get_db(setting: &Setting) -> eyre::Result<Db> {
             crate::model::upload::Upload,
             crate::model::folder::Folder
         ))
-        .max_pool_size(16)
+        .max_pool_size(32)
         .pool_max_connection_idle_time(Some(Duration::from_secs(60)))
         .pool_max_connection_lifetime(Some(Duration::from_secs(1800)))
         .connect(&setting.database_url)

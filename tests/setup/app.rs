@@ -69,7 +69,7 @@ impl TestApp {
 
         let app = App::new_with_db(setting, db.clone()).await.unwrap();
         let base_url = app.base_url.clone();
-        let setting = app.app_state.setting.clone();
+        let setting = (*app.app_state.setting).clone();
         let shutdown_token = app.app_state.shutdown_token.clone();
         let db = app.app_state.db.inner().clone();
 
@@ -117,7 +117,7 @@ impl TestApp {
     pub fn create_app_state(&self) -> axum_toasty::config::app::AppState {
         axum_toasty::config::app::AppState {
             db: self.db.clone().into(),
-            setting: self.setting.clone(),
+            setting: std::sync::Arc::new(self.setting.clone()),
             producer: None,
             storage: None,
             shutdown_token: CancellationToken::new(),

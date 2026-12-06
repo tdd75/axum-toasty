@@ -30,7 +30,7 @@ use tokio_util::sync::CancellationToken;
 #[derive(Clone)]
 pub struct AppState {
     pub db: InstrumentedDb,
-    pub setting: Setting,
+    pub setting: Arc<Setting>,
     pub producer: Option<Arc<Box<dyn MessageProducer>>>,
     pub storage: Option<Storage>,
     pub shutdown_token: CancellationToken,
@@ -128,7 +128,7 @@ impl App {
             base_url: local_addr.to_string(),
             app_state: AppState {
                 db: db.into(),
-                setting,
+                setting: Arc::new(setting),
                 producer,
                 storage,
                 shutdown_token: CancellationToken::new(),
@@ -167,7 +167,7 @@ impl App {
     fn spawn_embedded_worker(app_state: &AppState) -> Option<JoinHandle<()>> {
         let producer = app_state.producer.clone()?;
         let db = app_state.db.inner().clone();
-        let setting = app_state.setting.clone();
+        let setting = Setting::clone(&app_state.setting);
         let shutdown_token = app_state.shutdown_token.clone();
 
         Some(tokio::spawn(async move {
@@ -189,7 +189,7 @@ impl App {
 
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let forwarder_handle =
-            Self::spawn_message_forwarder(app_state.setting.clone(), shutdown_rx);
+            Self::spawn_message_forwarder(Setting::clone(&app_state.setting), shutdown_rx);
         let worker_handle = Self::spawn_embedded_worker(&app_state);
 
         let shutdown_token = app_state.shutdown_token.clone();

@@ -5,6 +5,9 @@ use axum_toasty::config::{
 };
 use dotenvy::dotenv;
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
     color_eyre::install()?;
