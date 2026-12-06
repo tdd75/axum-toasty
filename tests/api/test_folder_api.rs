@@ -79,6 +79,9 @@ async fn test_folders_hold_renamed_and_moved_items() {
     )
     .await;
     assert_eq!(inside["items"][0]["id"], file);
+    // Folder size counts files in nested folders too.
+    assert!(inside["items"][0]["size"].as_u64().unwrap() > 0);
+    assert_eq!(top["items"][0]["size"], inside["items"][0]["size"]);
     let (_, root_files) = send(client.get(url(&test_app, "/file/")), &token).await;
     assert_eq!(root_files["count"], 0);
     let (_, found) = send(client.get(url(&test_app, "/file/?name=note")), &token).await;

@@ -3,13 +3,14 @@ use toasty::stmt::{List, Query};
 
 use crate::core::context::Context;
 use crate::model::folder::Folder;
+use crate::util::text::nfc;
 
 pub async fn create(context: &Context, folder: Folder) -> Result<Folder> {
     let mut txn = context.txn();
     Ok(Folder::create()
         .user_id(folder.user_id)
         .parent_id(folder.parent_id)
-        .name(folder.name)
+        .name(nfc(&folder.name))
         .created_at(chrono::Utc::now().to_rfc3339())
         .exec(&mut txn)
         .await?)
@@ -35,7 +36,7 @@ pub async fn find_by_user(context: &Context, user_id: i32) -> Result<Vec<Folder>
 
 pub async fn update_name(context: &Context, mut folder: Folder, name: String) -> Result<Folder> {
     let mut txn = context.txn();
-    folder.update().name(name).exec(&mut txn).await?;
+    folder.update().name(nfc(&name)).exec(&mut txn).await?;
     Ok(folder)
 }
 

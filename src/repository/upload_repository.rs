@@ -8,6 +8,7 @@ use crate::core::context::Context;
 use crate::core::db::ordering::SortOrder;
 use crate::core::db::pagination::calculate_offset;
 use crate::model::upload::Upload;
+use crate::util::text::nfc;
 
 pub async fn create(context: &Context, upload: Upload) -> Result<Upload> {
     let mut txn = context.txn();
@@ -17,7 +18,7 @@ pub async fn create(context: &Context, upload: Upload) -> Result<Upload> {
         .kind(upload.kind)
         .object_key(upload.object_key)
         .folder_id(upload.folder_id)
-        .name(upload.name)
+        .name(upload.name.as_deref().map(nfc))
         .thumbnail_key(upload.thumbnail_key)
         .share_token(upload.share_token)
         .content_type(upload.content_type)
@@ -95,7 +96,11 @@ pub async fn update_share_token(
 
 pub async fn update_name(context: &Context, mut upload: Upload, name: String) -> Result<Upload> {
     let mut txn = context.txn();
-    upload.update().name(Some(name)).exec(&mut txn).await?;
+    upload
+        .update()
+        .name(Some(nfc(&name)))
+        .exec(&mut txn)
+        .await?;
     Ok(upload)
 }
 
@@ -165,7 +170,7 @@ pub async fn search_by_user(
         None => {}
     }
     if let Some(name) = name {
-        let pattern = format!("%{}%", escape_like(name));
+        let pattern = format!("%{}%", escape_like(&nfc(name)));
         // Postgres needs ILIKE to ignore case; SQLite's LIKE already does.
         query = if txn.capability().native_ilike {
             query.filter(Upload::fields().name().ilike(pattern))

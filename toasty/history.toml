@@ -29,3 +29,8 @@ snapshot_name = "0004_snapshot.toml"
 id = 1399132636840068110
 name = "0005_add_display_name.sql"
 snapshot_name = "0005_snapshot.toml"
+
+[[migrations]]
+id = 4810934480722373301
+name = "0006_normalize_names_nfc.sql"
+snapshot_name = "0006_snapshot.toml"

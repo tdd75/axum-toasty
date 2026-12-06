@@ -254,6 +254,19 @@ async fn test_file_search_by_name() {
 }
 
 #[tokio::test]
+async fn test_file_search_matches_decomposed_accents() {
+    let (test_app, token) = setup().await;
+    // macOS sends names with decomposed accents (NFD); searches arrive composed (NFC).
+    insert_files(&test_app, &[("Người thương.mp3", 1), ("other.mp3", 1)]).await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?name=thương").await,
+        ["Người thương.mp3"]
+    );
+}
+
+#[tokio::test]
 async fn test_file_share_link() {
     let (test_app, token) = setup().await;
     let id = insert_files(&test_app, &[("shared.txt", 5)]).await[0];

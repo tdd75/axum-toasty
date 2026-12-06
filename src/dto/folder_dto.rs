@@ -37,6 +37,9 @@ pub struct FolderDTO {
     /// Ancestors from the top level down, only returned when reading a single folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<Vec<FolderRefDTO>>,
+    /// Bytes of every file inside, nested folders included; only returned when listing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
 }
 
 impl From<Folder> for FolderDTO {
@@ -47,6 +50,7 @@ impl From<Folder> for FolderDTO {
             parent_id: folder.parent_id,
             created_at: folder.created_at,
             path: None,
+            size: None,
         }
     }
 }

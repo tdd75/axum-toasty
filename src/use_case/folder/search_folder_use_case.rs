@@ -1,12 +1,16 @@
+use std::collections::HashMap;
+
 use axum::http::StatusCode;
 
+use crate::util::text::nfc;
 use crate::{
+    constant::UploadKind,
     core::{
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::folder_dto::{FolderDTO, FolderListDTO, FolderSearchParamsDTO},
-    repository::folder_repository,
+    repository::{folder_repository, upload_repository},
     service::folder_service,
 };
 
@@ -21,19 +25,48 @@ pub async fn execute(
     let name = dto
         .name
         .as_deref()
-        .map(|name| name.trim().to_lowercase())
+        .map(|name| nfc(name.trim()).to_lowercase())
         .filter(|name| !name.is_empty());
     if name.is_none() {
         folder_service::ensure_target(context, dto.parent_id).await?;
     }
 
-    let items = folders
-        .into_iter()
+    let listed: Vec<_> = folders
+        .iter()
         .filter(|folder| match &name {
             Some(name) => folder.name.to_lowercase().contains(name),
             None => folder.parent_id == dto.parent_id,
         })
-        .map(FolderDTO::from)
+        .cloned()
+        .collect();
+    let ids: Vec<i32> = listed.iter().map(|folder| folder.id).collect();
+    let files = upload_repository::find_attached_in_folders(
+        context,
+        user_id,
+        UploadKind::File.as_ref(),
+        &folder_service::with_descendants(&folders, &ids),
+    )
+    .await
+    .map_err(ErrorDTO::map_internal_error)?;
+    let mut direct: HashMap<i32, u64> = HashMap::new();
+    for file in &files {
+        if let Some(folder_id) = file.folder_id {
+            *direct.entry(folder_id).or_default() += file.size.max(0) as u64;
+        }
+    }
+
+    let items = listed
+        .into_iter()
+        .map(|folder| {
+            let size = folder_service::with_descendants(&folders, &[folder.id])
+                .iter()
+                .filter_map(|id| direct.get(id))
+                .sum();
+            FolderDTO {
+                size: Some(size),
+                ..FolderDTO::from(folder)
+            }
+        })
         .collect();
     Ok(ResponseDTO::new(StatusCode::OK, FolderListDTO { items }))
 }

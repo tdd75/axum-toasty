@@ -22,8 +22,6 @@ pub struct UserSearchParams<'a> {
     pub first_name: Option<&'a str>,
     pub last_name: Option<&'a str>,
     pub role: Option<&'a str>,
-    /// Listed first, ahead of the requested order, when it matches the filters.
-    pub pinned_id: Option<i32>,
     pub order_by: Vec<(UserOrderByField, SortOrder)>,
     pub page: Option<u64>,
     pub page_size: Option<u64>,
@@ -61,45 +59,16 @@ pub async fn search(
 
     let total_count = query.clone().count().exec(&mut txn).await? as usize;
 
-    let pinned = match params.pinned_id {
-        Some(id) => {
-            query
-                .clone()
-                .filter(User::fields().id().eq(id))
-                .first()
-                .exec(&mut txn)
-                .await?
-        }
-        None => None,
-    };
-    if let Some(pinned) = &pinned {
-        query = query.filter(User::fields().id().ne(pinned.id));
-    }
-
     query = apply_query_order(query, params);
-
-    // The pinned user takes the first slot of page one, shifting everyone else by one.
-    let shift = usize::from(pinned.is_some());
-    let mut first_page = true;
     if let Some(page_size) = params.page_size {
+        query = query.limit(page_size as usize);
         let offset = calculate_offset(params.page, page_size) as usize;
-        first_page = offset == 0;
-        let (offset, limit) = if first_page {
-            (0, (page_size as usize).saturating_sub(shift))
-        } else {
-            (offset - shift, page_size as usize)
-        };
-        query = query.limit(limit);
         if offset > 0 {
             query = query.offset(offset);
         }
     }
 
-    let mut users = query.exec(&mut txn).await?;
-    if let Some(pinned) = pinned.filter(|_| first_page) {
-        users.insert(0, pinned);
-    }
-
+    let users = query.exec(&mut txn).await?;
     Ok((users, total_count))
 }
 

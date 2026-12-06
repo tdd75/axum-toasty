@@ -1181,43 +1181,4 @@ mod admin_management_tests {
         assert_eq!(storage["used_bytes"], 8);
         assert_eq!(storage["shared_count"], 1);
     }
-
-    #[tokio::test]
-    async fn test_user_list_pins_self_first() {
-        let (test_app, token, admin_id) = setup().await;
-        let client = Client::new();
-        for email in ["a-first@example.com", "z-last@example.com"] {
-            client
-                .post(url(&test_app, ""))
-                .bearer_auth(&token)
-                .json(&json!({"email": email, "password": "password"}))
-                .send()
-                .await
-                .unwrap();
-        }
-
-        let list: Value = client
-            .get(url(&test_app, "?order_by=email&page_size=2"))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(list["count"], 3);
-        assert_eq!(list["items"][0]["id"], admin_id);
-        assert_eq!(list["items"][1]["email"], "a-first@example.com");
-
-        let page2: Value = client
-            .get(url(&test_app, "?order_by=email&page_size=2&page=2"))
-            .bearer_auth(&token)
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(page2["items"][0]["email"], "z-last@example.com");
-    }
 }

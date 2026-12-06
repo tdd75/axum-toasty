@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use axum::http::StatusCode;
 
+use crate::util::text::nfc;
 use crate::{
     constant::UploadKind,
     core::{
@@ -35,7 +36,7 @@ pub async fn execute(
     let names = dto
         .names
         .into_iter()
-        .filter(|name| existing.contains(name) && seen.insert(name.clone()))
+        .filter(|name| existing.contains(&nfc(name)) && seen.insert(name.clone()))
         .collect();
 
     Ok(ResponseDTO::new(StatusCode::OK, FileConflictDTO { names }))

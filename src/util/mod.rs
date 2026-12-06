@@ -9,6 +9,7 @@ pub mod password;
 pub mod resend;
 pub mod smtp;
 pub mod storage;
+pub mod text;
 pub mod thumbnail;
 pub mod turnstile;
 pub mod url_builder;

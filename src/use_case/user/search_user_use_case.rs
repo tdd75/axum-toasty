@@ -25,7 +25,6 @@ pub async fn execute(
             first_name: dto.first_name.as_deref(),
             last_name: dto.last_name.as_deref(),
             role: dto.role.as_deref(),
-            pinned_id: context.user.as_ref().map(|user| user.id),
             order_by: parse_user_order_by(dto.order_by.as_deref()),
             page: dto.page,
             page_size: dto.page_size,

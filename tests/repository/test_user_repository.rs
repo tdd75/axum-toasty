@@ -267,7 +267,6 @@ async fn test_search_no_filters() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             ids: None,
             email: None,
@@ -366,7 +365,6 @@ async fn test_search_by_email() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("email_filter_test"),
             ids: None,
@@ -466,7 +464,6 @@ async fn test_search_by_first_name() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             first_name: Some("Alex"),
             ids: None,
@@ -570,7 +567,6 @@ async fn test_search_by_last_name() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             last_name: Some("Johnson"),
             ids: None,
@@ -674,7 +670,6 @@ async fn test_search_with_multiple_filters() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("test"),
             first_name: Some("Alice"),
@@ -734,7 +729,6 @@ async fn test_search_pagination() -> Result<(), eyre::Report> {
     let (page1_result, page1_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("pagination_test"),
             order_by: vec![],
@@ -755,7 +749,6 @@ async fn test_search_pagination() -> Result<(), eyre::Report> {
     let (page2_result, page2_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("pagination_test"),
             order_by: vec![],
@@ -776,7 +769,6 @@ async fn test_search_pagination() -> Result<(), eyre::Report> {
     let (page3_result, page3_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("pagination_test"),
             order_by: vec![],
@@ -797,7 +789,6 @@ async fn test_search_pagination() -> Result<(), eyre::Report> {
     let (page4_result, page4_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("pagination_test"),
             order_by: vec![],
@@ -858,7 +849,6 @@ async fn test_search_order_by_before_pagination() -> Result<(), eyre::Report> {
     let (result, total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("repo_order_page_"),
             order_by: vec![(UserOrderByField::Email, SortOrder::Asc)],
@@ -894,7 +884,6 @@ async fn test_search_empty_result() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             email: Some("nonexistent"),
             ids: None,
@@ -1183,7 +1172,6 @@ async fn test_search_by_ids() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             ids: Some(&search_ids),
             email: None,
@@ -1237,7 +1225,6 @@ async fn test_search_with_ordering_by_email() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             last_name: Some("OrderTest"),
             ids: None,
@@ -1292,7 +1279,6 @@ async fn test_search_with_ordering_by_first_name_desc() -> Result<(), eyre::Repo
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             last_name: Some("FnameOrder"),
             ids: None,
@@ -1347,7 +1333,6 @@ async fn test_search_with_ordering_by_last_name() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             first_name: Some("Same"),
             ids: None,
@@ -1402,7 +1387,6 @@ async fn test_search_with_ordering_by_created_at() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             last_name: Some("CreatedOrder"),
             ids: None,
@@ -1454,7 +1438,6 @@ async fn test_search_with_ordering_by_updated_at() -> Result<(), eyre::Report> {
     let (result, _total_count) = user_repository::search(
         &context,
         &UserSearchParams {
-            pinned_id: None,
             role: None,
             last_name: Some("UpdatedOrder"),
             ids: None,
