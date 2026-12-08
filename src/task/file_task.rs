@@ -215,6 +215,11 @@ async fn build_export(
     )
     .await?;
     let folders = folder_repository::find_by_user(&context, user_id).await?;
+    let object_key = export_object_key(user_id, task_id);
+    let name = upload_repository::find_by_object_key(&context, &object_key)
+        .await?
+        .and_then(|upload| upload.name)
+        .unwrap_or_else(|| "files.zip".to_string());
     let total = files.len();
     let prefetch = Prefetch {
         concurrency: system_config_service::get(&context, CONFIG_EXPORT_PREFETCH_CONCURRENCY)
@@ -228,7 +233,6 @@ async fn build_export(
         * 60;
     context.commit().await?;
 
-    let object_key = export_object_key(user_id, task_id);
     let mut cancel = CancelCheck {
         db: db.clone(),
         object_key: object_key.clone(),
@@ -267,7 +271,7 @@ async fn build_export(
             user_id,
             kind: UPLOAD_KIND_EXPORT.to_string(),
             object_key: object_key.clone(),
-            name: Some("files.zip".to_string()),
+            name: Some(name.clone()),
             content_type: "application/zip".to_string(),
             size,
             status: UPLOAD_STATUS_PENDING.to_string(),
@@ -278,16 +282,12 @@ async fn build_export(
     context.commit().await?;
 
     let download_url = storage
-        .presign_download(
-            &object_key,
-            "files.zip",
-            Duration::from_secs(download_expiry),
-        )
+        .presign_download(&object_key, &name, Duration::from_secs(download_expiry))
         .await?;
     reporter
         .complete(
             t!("file.export.completed", locale = locale, total = total).to_string(),
-            json!({ "download_url": download_url }),
+            json!({ "download_url": download_url, "name": name }),
         )
         .await
 }

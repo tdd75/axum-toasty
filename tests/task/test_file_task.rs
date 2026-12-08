@@ -63,6 +63,20 @@ async fn test_export_files_zips_and_reports_progress() {
         .unwrap();
         ids.push(upload.id);
     }
+    upload_repository::create(
+        &context,
+        Upload {
+            user_id: 7,
+            kind: "export".to_string(),
+            object_key: "export/7/task-1.zip".to_string(),
+            name: Some("Music.zip".to_string()),
+            content_type: "application/zip".to_string(),
+            status: "exporting".to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     context.commit().await.unwrap();
 
     let producer = RecordingProducer::default();
@@ -88,6 +102,7 @@ async fn test_export_files_zips_and_reports_progress() {
     assert_eq!(percents, [0, 49, 99, 100]);
     let last = &events.last().unwrap()["data"];
     assert_eq!(last["status"], "completed");
+    assert_eq!(last["result"]["name"], "Music.zip");
     assert!(
         last["result"]["download_url"]
             .as_str()

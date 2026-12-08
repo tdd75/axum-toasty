@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use chrono::Utc;
 use rust_i18n::t;
 use uuid::Uuid;
 
@@ -23,10 +24,19 @@ pub async fn execute(
     dto: FileExportDTO,
 ) -> Result<ResponseDTO<FileExportTaskDTO>, ErrorDTO> {
     let mut file_ids = dto.ids;
+    let mut name = None;
     if !dto.folder_ids.is_empty() {
         let folders = folder_repository::find_by_user(context, user_id)
             .await
             .map_err(ErrorDTO::map_internal_error)?;
+        if file_ids.is_empty()
+            && let [id] = dto.folder_ids[..]
+        {
+            name = folders
+                .iter()
+                .find(|folder| folder.id == id)
+                .map(|folder| format!("{}.zip", folder.name));
+        }
         let roots: Vec<i32> = dto
             .folder_ids
             .into_iter()
@@ -80,13 +90,14 @@ pub async fn execute(
     })?;
 
     let task_id = Uuid::new_v4().to_string();
+    let name = name.unwrap_or_else(|| format!("files-{}.zip", Utc::now().format("%Y%m%dT%H%M%SZ")));
     upload_repository::create(
         context,
         Upload {
             user_id,
             kind: UPLOAD_KIND_EXPORT.to_string(),
             object_key: upload_service::export_object_key(user_id, &task_id),
-            name: Some("files.zip".to_string()),
+            name: Some(name.clone()),
             content_type: "application/zip".to_string(),
             status: UPLOAD_STATUS_EXPORTING.to_string(),
             ..Default::default()
@@ -109,6 +120,6 @@ pub async fn execute(
 
     Ok(ResponseDTO::new(
         StatusCode::ACCEPTED,
-        FileExportTaskDTO { task_id },
+        FileExportTaskDTO { task_id, name },
     ))
 }

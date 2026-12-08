@@ -129,4 +129,6 @@ pub struct FileExportDTO {
 pub struct FileExportTaskDTO {
     /// Subscribe to `/ws/v1/task/{task_id}/` for progress.
     pub task_id: String,
+    /// Name of the zip the download link saves as.
+    pub name: String,
 }
