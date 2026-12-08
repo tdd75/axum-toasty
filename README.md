@@ -345,6 +345,7 @@ For locale-aware task updates, clients can also pass `?lang=<locale>` on the web
 
 - `/ws/v1/user/`: user data sync; send a user id, which must be your own unless you are an admin.
 - `/ws/v1/task/{task_id}/`: progress of a background task. On connect the last cached state is sent, then every update as `{"event_type": "task_progress", "data": {"task_id", "user_id", "percent", "status", "message", "result"}}`, where `status` is `running`, `completed` or `failed`.
+- `GET /api/v1/task/?ids=a,b`: the last cached state of up to 50 of the caller's tasks in one request, as `{"items": [...]}` with the same `data` shape; unknown or other users' ids are left out. Clients use it to restore progress after a reload, then subscribe only to tasks still running.
 
 ## Runbook CLI and API
 

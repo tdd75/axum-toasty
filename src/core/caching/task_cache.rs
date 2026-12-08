@@ -90,3 +90,30 @@ where
     let mut cache = TaskStatusCache::new(redis_url).await?;
     cache.get_status(task_id).await
 }
+
+/// Cached statuses of several tasks in one round trip, in the order of `task_ids`.
+pub async fn get_cached_task_statuses<T>(
+    redis_url: &str,
+    task_ids: &[String],
+) -> Result<Vec<Option<T>>>
+where
+    T: DeserializeOwned,
+{
+    if task_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut cache = TaskStatusCache::new(redis_url).await?;
+    let keys: Vec<String> = task_ids
+        .iter()
+        .map(|id| format!("{}{}", TASK_STATUS_KEY_PREFIX, id))
+        .collect();
+    let values: Vec<Option<String>> = redis::cmd("MGET")
+        .arg(&keys)
+        .query_async(&mut cache.connection)
+        .await
+        .context("Failed to get task statuses from Redis")?;
+    Ok(values
+        .into_iter()
+        .map(|value| value.and_then(|json| serde_json::from_str(&json).ok()))
+        .collect())
+}

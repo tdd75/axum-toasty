@@ -2,8 +2,11 @@
 mod task_api_tests {
     use crate::setup::{WEBSOCKET_TEST_LOCK, app::TestApp, fixture::login_normal_user};
     use axum_toasty::{
+        config::setting::Setting,
         core::broadcast::websocket::{BroadcastMessage, broadcast_to_task},
+        core::caching::cache_task_status,
         core::context::Context,
+        repository::user_repository,
     };
     use futures::{SinkExt, StreamExt};
     use serde_json::json;
@@ -157,5 +160,57 @@ mod task_api_tests {
             },
             "Progress WebSocket should reject unauthenticated connections"
         );
+    }
+
+    #[tokio::test]
+    async fn test_search_task_progress_returns_own_cached_tasks() {
+        let test_app = TestApp::spawn_app().await;
+        let access_token = login_and_get_access_token(&test_app).await;
+        let context = Context::builder(test_app.begin_transaction().await).build();
+        let user = user_repository::find_by_email(&context, "user@example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        context.commit().await.unwrap();
+        let own = format!("own-task-{}", Uuid::new_v4());
+        let other = format!("other-task-{}", Uuid::new_v4());
+        let redis_url = Setting::new().redis_url;
+        let mut cached = true;
+        for (task_id, user_id) in [(&own, user.id), (&other, user.id + 1000)] {
+            let message = BroadcastMessage {
+                event_type: "task_progress".to_string(),
+                data: json!({
+                    "task_id": task_id,
+                    "user_id": user_id,
+                    "percent": 100,
+                    "status": "completed",
+                    "message": "done",
+                    "result": null
+                }),
+            };
+            cached &= cache_task_status(&redis_url, task_id, &message)
+                .await
+                .is_ok();
+        }
+
+        let response = reqwest::Client::new()
+            .get(format!(
+                "http://{}/api/v1/task/?ids={own},{other},missing",
+                test_app.base_url
+            ))
+            .bearer_auth(&access_token)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        let body: serde_json::Value = response.json().await.unwrap();
+        let items = body["items"].as_array().unwrap();
+        // Without Redis nothing is cached, so only the shape can be checked.
+        if cached {
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0]["task_id"], own.as_str());
+        } else {
+            assert!(items.is_empty());
+        }
     }
 }

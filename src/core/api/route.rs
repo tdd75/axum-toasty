@@ -8,7 +8,7 @@ use utoipa_swagger_ui::{Config, SwaggerUi};
 use crate::{
     api::{
         admin_api, auth_api, file_api, folder_api, health_api, passkey_api, system_config_api,
-        upload_api, user_api,
+        task_api, upload_api, user_api,
     },
     config::app::AppState,
     core::layer::{
@@ -153,6 +153,7 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
             post(file_api::share_file).delete(file_api::unshare_file),
         )
         .route("/api/v1/upload/presign/", post(upload_api::presign_upload))
+        .route("/api/v1/task/", get(task_api::search_task_progress))
         .route("/api/v1/admin/stats/", get(admin_api::get_stats))
         .route(
             "/api/v1/admin/config/",

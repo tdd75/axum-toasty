@@ -1,6 +1,6 @@
 use crate::api::{
     admin_api, auth_api, file_api, folder_api, health_api, passkey_api, runbook_api,
-    system_config_api, upload_api, user_api,
+    system_config_api, task_api, upload_api, user_api,
 };
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
@@ -75,6 +75,7 @@ impl Modify for SecurityAddon {
         system_config_api::get_system_config,
         system_config_api::update_system_config,
         system_config_api::delete_system_config,
+        task_api::search_task_progress,
         auth_api::verify_email_code,
         auth_api::resend_verification,
         auth_api::google_login,
