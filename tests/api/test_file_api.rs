@@ -119,6 +119,40 @@ async fn test_file_export_requires_task_queue() {
 }
 
 #[tokio::test]
+async fn test_file_export_rejects_second_running_export() {
+    let (test_app, token) = setup().await;
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let user = user_repository::find_by_email(&context, "user@example.com")
+        .await
+        .unwrap()
+        .unwrap();
+    upload_repository::create(
+        &context,
+        Upload {
+            user_id: user.id,
+            kind: "export".to_string(),
+            object_key: "export/running.zip".to_string(),
+            content_type: "application/zip".to_string(),
+            status: "exporting".to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    context.commit().await.unwrap();
+
+    let response = Client::new()
+        .post(url(&test_app, "/file/export/"))
+        .bearer_auth(&token)
+        .json(&json!({"ids": [1]}))
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
 async fn test_presign_rejects_uploads_over_quota() {
     let (test_app, token) = setup().await;
     let context = Context::builder(test_app.begin_transaction().await).build();

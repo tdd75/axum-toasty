@@ -90,6 +90,7 @@ file:
   name_invalid: "Tên không được để trống, dài quá 255 ký tự hoặc chứa / hay \\"
   export:
     empty: "Chọn ít nhất một tệp"
+    running: "Đang có một lượt xuất tệp chạy. Hãy đợi nó xong."
     started: "Đang chuẩn bị tệp"
     progress: "Đã thêm %{done}/%{total} tệp"
     completed: "Đã nén %{total} tệp"

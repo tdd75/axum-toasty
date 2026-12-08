@@ -23,7 +23,7 @@ use crate::{
     },
     model::{folder::Folder, upload::Upload},
     repository::{folder_repository, upload_repository},
-    service::folder_service,
+    service::{folder_service, upload_service::export_object_key},
     util::{storage::Storage, thumbnail},
 };
 
@@ -37,9 +37,24 @@ pub async fn export_files(
     file_ids: &[i32],
     locale: &str,
 ) -> eyre::Result<()> {
-    let result = build_export(db, storage, reporter, task_id, user_id, file_ids, locale).await;
+    let result = build_export(
+        db.clone(),
+        storage,
+        reporter,
+        task_id,
+        user_id,
+        file_ids,
+        locale,
+    )
+    .await;
     if let Err(error) = &result {
         tracing::error!("Export {} failed: {}", task_id, error);
+        // Frees the user to start another export.
+        let txn = InstrumentedDb::from(db).begin_transaction().await?;
+        let context = Context::builder(txn).build();
+        upload_repository::delete_by_object_keys(&context, &[export_object_key(user_id, task_id)])
+            .await?;
+        context.commit().await?;
         reporter
             .fail(t!("file.export.failed", locale = locale).to_string())
             .await?;
@@ -73,7 +88,7 @@ async fn build_export(
     let total = files.len();
     context.commit().await?;
 
-    let object_key = format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip");
+    let object_key = export_object_key(user_id, task_id);
     let mut upload = storage.writer(&object_key, "application/zip").await?;
     let size = match write_zip(storage, reporter, &mut upload, &files, &folders, locale).await {
         Ok(size) => {
@@ -86,9 +101,10 @@ async fn build_export(
         }
     };
 
-    // Pending exports are removed by the pending-upload cleanup.
+    // The running record becomes a pending upload, removed later by the pending-upload cleanup.
     let txn = InstrumentedDb::from(db).begin_transaction().await?;
     let context = Context::builder(txn).build();
+    upload_repository::delete_by_object_keys(&context, std::slice::from_ref(&object_key)).await?;
     upload_repository::create(
         &context,
         Upload {

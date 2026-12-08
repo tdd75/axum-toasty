@@ -6,6 +6,9 @@ pub const UPLOAD_URL_EXPIRES_SECS: u64 = 600;
 pub const UPLOAD_PENDING_TTL_HOURS: i64 = 24;
 pub const UPLOAD_STATUS_PENDING: &str = "pending";
 pub const UPLOAD_STATUS_ATTACHED: &str = "attached";
+/// An export zip still being built; blocks the user from starting another.
+pub const UPLOAD_STATUS_EXPORTING: &str = "exporting";
+pub const EXPORT_RUNNING_MAX_MINUTES: i64 = 60;
 pub const UPLOAD_KIND_EXPORT: &str = "export";
 pub const DOWNLOAD_URL_EXPIRES_SECS: u64 = 3600;
 pub const THUMBNAIL_SIZE: u32 = 320;

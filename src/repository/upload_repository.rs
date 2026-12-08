@@ -66,6 +66,26 @@ pub async fn find_stale(
         .await?)
 }
 
+/// The user's export started after `created_after` that is still running, if any.
+pub async fn find_running_export(
+    context: &Context,
+    user_id: i32,
+    kind: &str,
+    status: &str,
+    created_after: &str,
+) -> Result<Option<Upload>> {
+    let mut txn = context.txn();
+    Ok(Query::<List<Upload>>::all()
+        .filter(Upload::fields().user_id().eq(user_id))
+        .filter(Upload::fields().kind().eq(kind))
+        .filter(Upload::fields().status().eq(status))
+        .filter(Upload::fields().created_at().gt(created_after))
+        .exec(&mut txn)
+        .await?
+        .into_iter()
+        .next())
+}
+
 pub async fn update_thumbnail(
     context: &Context,
     mut upload: Upload,

@@ -5,7 +5,8 @@ use rust_i18n::t;
 
 use crate::{
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, UPLOAD_STATUS_ATTACHED, UPLOAD_STATUS_PENDING, UploadKind,
+        DOWNLOAD_URL_EXPIRES_SECS, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_ATTACHED,
+        UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{context::Context, dto::error_dto::ErrorDTO},
     dto::file_dto::FileDTO,
@@ -272,4 +273,8 @@ pub async fn delete_files(context: &Context, uploads: Vec<Upload>) -> Result<(),
         }
     }
     Ok(())
+}
+
+pub fn export_object_key(user_id: i32, task_id: &str) -> String {
+    format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip")
 }

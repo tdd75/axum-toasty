@@ -4,13 +4,16 @@ use uuid::Uuid;
 
 use crate::{
     config::setting::MessageType,
-    constant::UploadKind,
+    constant::{
+        EXPORT_RUNNING_MAX_MINUTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UploadKind,
+    },
     core::{
         r#async::{TaskType, publish_task},
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::file_dto::{FileExportDTO, FileExportTaskDTO},
+    model::upload::Upload,
     repository::{folder_repository, upload_repository},
     service::{folder_service, upload_service},
 };
@@ -48,6 +51,23 @@ pub async fn execute(
         ));
     }
     upload_service::storage(context)?;
+    let started_after =
+        (chrono::Utc::now() - chrono::Duration::minutes(EXPORT_RUNNING_MAX_MINUTES)).to_rfc3339();
+    let running = upload_repository::find_running_export(
+        context,
+        user_id,
+        UPLOAD_KIND_EXPORT,
+        UPLOAD_STATUS_EXPORTING,
+        &started_after,
+    )
+    .await
+    .map_err(ErrorDTO::map_internal_error)?;
+    if running.is_some() {
+        return Err(ErrorDTO::new(
+            StatusCode::CONFLICT,
+            t!("file.export.running", locale = &context.locale).to_string(),
+        ));
+    }
     let producer = context.producer.as_ref().ok_or_else(|| {
         ErrorDTO::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -56,6 +76,20 @@ pub async fn execute(
     })?;
 
     let task_id = Uuid::new_v4().to_string();
+    upload_repository::create(
+        context,
+        Upload {
+            user_id,
+            kind: UPLOAD_KIND_EXPORT.to_string(),
+            object_key: upload_service::export_object_key(user_id, &task_id),
+            name: Some("files.zip".to_string()),
+            content_type: "application/zip".to_string(),
+            status: UPLOAD_STATUS_EXPORTING.to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .map_err(ErrorDTO::map_internal_error)?;
     publish_task(
         producer.as_ref().as_ref(),
         TaskType::ExportFiles {
