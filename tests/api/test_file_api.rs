@@ -194,6 +194,44 @@ async fn test_file_export_cancel() {
     assert_eq!(upload.status, "cancelled");
     context.commit().await.unwrap();
 
+    let storage = test_app.storage.clone().unwrap();
+    let zip_key = format!("export/{}/task-2.zip", user.id);
+    storage
+        .write(&zip_key, b"zip".to_vec(), "application/zip")
+        .await
+        .unwrap();
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    upload_repository::create(
+        &context,
+        Upload {
+            user_id: user.id,
+            kind: "export".to_string(),
+            object_key: zip_key.clone(),
+            content_type: "application/zip".to_string(),
+            status: "pending".to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    context.commit().await.unwrap();
+    let response = client
+        .delete(url(&test_app, "/file/export/task-2/"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert!(storage.read(&zip_key).await.is_err());
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    assert!(
+        upload_repository::find_by_object_key(&context, &zip_key)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    context.commit().await.unwrap();
+
     let response = client
         .delete(url(&test_app, "/file/export/unknown/"))
         .bearer_auth(&token)
