@@ -20,11 +20,7 @@ pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<()>, Erro
     upload_repository::delete(context, upload)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
-    for key in object_keys {
-        if let Err(error) = storage.delete(&key).await {
-            tracing::warn!("Failed to delete file {}: {}", key, error);
-        }
-    }
+    storage.delete_many(object_keys).await;
 
     Ok(ResponseDTO::new(StatusCode::NO_CONTENT, ()))
 }

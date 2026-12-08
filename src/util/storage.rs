@@ -184,6 +184,13 @@ impl Storage {
         self.operator.delete(key).await?;
         Ok(())
     }
+
+    /// Deletes many objects in batched requests, logging instead of failing.
+    pub async fn delete_many(&self, keys: impl IntoIterator<Item = String>) {
+        if let Err(error) = self.operator.delete_iter(keys).await {
+            tracing::warn!("Failed to delete files: {}", error);
+        }
+    }
 }
 
 /// RFC 6266 attachment header that keeps non-ASCII file names intact.

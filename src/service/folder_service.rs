@@ -128,11 +128,7 @@ pub async fn delete_folders(context: &Context, roots: &[i32]) -> Result<(), Erro
         let keys = uploads
             .into_iter()
             .flat_map(|upload| std::iter::once(upload.object_key).chain(upload.thumbnail_key));
-        for key in keys {
-            if let Err(error) = storage.delete(&key).await {
-                tracing::warn!("Failed to delete file {}: {}", key, error);
-            }
-        }
+        storage.delete_many(keys).await;
     }
     Ok(())
 }

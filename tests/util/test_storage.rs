@@ -35,3 +35,19 @@ async fn presign_upload_signs_s3_put_request() {
         "https://cdn.example.com/avatar/1/a.png"
     );
 }
+
+#[tokio::test]
+async fn delete_many_removes_all_objects() {
+    let storage = Storage::memory("https://cdn.example.com").unwrap();
+    for key in ["file/1/a", "file/1/b"] {
+        storage.operator().write(key, "x").await.unwrap();
+    }
+
+    storage
+        .delete_many(["file/1/a".to_string(), "file/1/b".to_string()])
+        .await;
+
+    for key in ["file/1/a", "file/1/b"] {
+        assert!(!storage.operator().exists(key).await.unwrap());
+    }
+}
