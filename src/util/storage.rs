@@ -2,6 +2,7 @@ use std::{collections::HashMap, time::Duration};
 
 use opendal::{
     ErrorKind, Operator,
+    layers::RetryLayer,
     services::{Memory, S3},
 };
 
@@ -37,7 +38,8 @@ impl Storage {
             .disable_config_load();
 
         Ok(Self {
-            operator: Operator::new(builder)?,
+            // Retries temporary failures, resuming interrupted reads where they stopped.
+            operator: Operator::new(builder)?.layer(RetryLayer::new().with_jitter()),
             public_url: setting.public_url.clone(),
         })
     }
