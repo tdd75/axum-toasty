@@ -92,7 +92,6 @@ file:
     empty: "Chọn ít nhất một tệp"
     started: "Đang chuẩn bị tệp"
     progress: "Đã thêm %{done}/%{total} tệp"
-    uploading: "Đang tải tệp zip lên"
     completed: "Đã nén %{total} tệp"
     failed: "Không thể tạo tệp zip"
 

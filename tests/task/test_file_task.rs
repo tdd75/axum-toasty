@@ -49,7 +49,12 @@ async fn test_export_files_zips_and_reports_progress() {
                 object_key: key,
                 name: Some(name.to_string()),
                 content_type: content_type.to_string(),
-                size: 4,
+                // Above the prefetch limit, so the photo is streamed instead.
+                size: if name == "photo.jpg" {
+                    9 * 1024 * 1024
+                } else {
+                    4
+                },
                 status: "attached".to_string(),
                 ..Default::default()
             },
@@ -79,7 +84,7 @@ async fn test_export_files_zips_and_reports_progress() {
         .iter()
         .map(|e| e["data"]["percent"].clone())
         .collect();
-    assert_eq!(percents, [0, 45, 90, 99, 100]);
+    assert_eq!(percents, [0, 49, 99, 100]);
     let last = &events.last().unwrap()["data"];
     assert_eq!(last["status"], "completed");
     assert!(
@@ -92,8 +97,11 @@ async fn test_export_files_zips_and_reports_progress() {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let text = archive.by_name("a.txt").unwrap().compression();
     assert_eq!(text, zip::CompressionMethod::Deflated);
-    let photo = archive.by_name("photo.jpg").unwrap().compression();
-    assert_eq!(photo, zip::CompressionMethod::Stored);
+    let mut photo = archive.by_name("photo.jpg").unwrap();
+    assert_eq!(photo.compression(), zip::CompressionMethod::Stored);
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut photo, &mut content).unwrap();
+    assert_eq!(content, "data");
 }
 
 #[tokio::test]

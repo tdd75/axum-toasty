@@ -1,8 +1,5 @@
 use std::{collections::HashMap, time::Duration};
 
-use futures::TryStreamExt;
-use tokio::io::AsyncReadExt;
-
 use opendal::{
     ErrorKind, Operator,
     services::{Memory, S3},
@@ -141,54 +138,25 @@ impl Storage {
         Ok(self.operator.read(key).await?.to_vec())
     }
 
-    /// Streams an object into `out` without holding it in memory.
-    pub async fn read_to(&self, key: &str, out: &mut impl std::io::Write) -> eyre::Result<()> {
-        let mut stream = self
+    /// Streams an object chunk by chunk without holding it in memory.
+    pub async fn read_stream(&self, key: &str) -> eyre::Result<opendal::FuturesBytesStream> {
+        Ok(self
             .operator
             .reader(key)
             .await?
             .into_bytes_stream(..)
-            .await?;
-        while let Some(chunk) = stream.try_next().await? {
-            out.write_all(&chunk)?;
-        }
-        Ok(())
+            .await?)
     }
 
-    /// Uploads a local file in parallel chunks, calling `on_progress` with the bytes sent; returns its size.
-    pub async fn write_file<F, Fut>(
-        &self,
-        key: &str,
-        path: &std::path::Path,
-        content_type: &str,
-        mut on_progress: F,
-    ) -> eyre::Result<u64>
-    where
-        F: FnMut(u64) -> Fut,
-        Fut: std::future::Future<Output = eyre::Result<()>>,
-    {
-        const CHUNK: usize = 8 * 1024 * 1024;
-        let mut writer = self
+    /// Multipart upload that sends up to four 8MB parts in parallel.
+    pub async fn writer(&self, key: &str, content_type: &str) -> eyre::Result<opendal::Writer> {
+        Ok(self
             .operator
             .writer_with(key)
             .content_type(content_type)
-            .chunk(CHUNK)
+            .chunk(8 * 1024 * 1024)
             .concurrent(4)
-            .await?;
-        let mut file = tokio::fs::File::open(path).await?;
-        let mut size = 0;
-        loop {
-            let mut buf = Vec::with_capacity(CHUNK);
-            let read = (&mut file).take(CHUNK as u64).read_to_end(&mut buf).await?;
-            if read == 0 {
-                break;
-            }
-            size += read as u64;
-            writer.write(buf).await?;
-            on_progress(size).await?;
-        }
-        writer.close().await?;
-        Ok(size)
+            .await?)
     }
 
     pub async fn write(&self, key: &str, bytes: Vec<u8>, content_type: &str) -> eyre::Result<()> {

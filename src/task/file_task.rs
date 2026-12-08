@@ -1,4 +1,9 @@
-use std::{collections::HashSet, io::Write, time::Duration};
+use std::{
+    collections::HashSet,
+    io::Write,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use futures::{StreamExt, TryStreamExt, stream};
 
@@ -9,8 +14,9 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_PREFETCH_CONCURRENCY, EXPORT_PREFETCH_MAX_BYTES,
-        THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_PENDING, UploadKind,
+        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_PART_BYTES, EXPORT_PREFETCH_CONCURRENCY,
+        EXPORT_PREFETCH_MAX_BYTES, THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT,
+        UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{
         r#async::progress::ProgressReporter, context::Context, db::instrumented::InstrumentedDb,
@@ -67,69 +73,18 @@ async fn build_export(
     let total = files.len();
     context.commit().await?;
 
-    // Built on disk so large exports don't have to fit in memory.
-    let temp = TempFile(std::env::temp_dir().join(format!("export-{task_id}.zip")));
-    let mut zip = ZipWriter::new(std::fs::File::create(&temp.0)?);
-    let mut used = HashSet::new();
-    // Small files are fetched ahead in parallel; the zip itself is written in order.
-    let sources: Vec<_> = files
-        .iter()
-        .map(|file| (file.object_key.clone(), file.size))
-        .collect();
-    let mut prefetched = stream::iter(sources)
-        .map(|(key, size)| {
-            let storage = storage.clone();
-            async move {
-                if size <= EXPORT_PREFETCH_MAX_BYTES {
-                    storage.read(&key).await.map(Some)
-                } else {
-                    Ok(None)
-                }
-            }
-        })
-        .buffered(EXPORT_PREFETCH_CONCURRENCY);
-    let mut index = 0;
-    while let Some(bytes) = prefetched.try_next().await? {
-        let file = &files[index];
-        index += 1;
-        zip.start_file(
-            entry_name(&folders, file, &mut used),
-            SimpleFileOptions::default()
-                .compression_method(compression_for(file))
-                .large_file(file.size >= u32::MAX as i64),
-        )?;
-        match bytes {
-            Some(bytes) => zip.write_all(&bytes)?,
-            None => storage.read_to(&file.object_key, &mut zip).await?,
-        }
-
-        let percent = (index * 90 / total.max(1)) as u8;
-        reporter
-            .report(
-                percent,
-                t!(
-                    "file.export.progress",
-                    locale = locale,
-                    done = index,
-                    total = total
-                )
-                .to_string(),
-            )
-            .await?;
-    }
-    zip.finish()?.sync_all()?;
-
     let object_key = format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip");
-    let zip_size = std::fs::metadata(&temp.0)?.len().max(1);
-    let size = storage
-        .write_file(&object_key, &temp.0, "application/zip", |sent| {
-            let percent = (90 + sent * 9 / zip_size) as u8;
-            reporter.report(
-                percent,
-                t!("file.export.uploading", locale = locale).to_string(),
-            )
-        })
-        .await? as i64;
+    let mut upload = storage.writer(&object_key, "application/zip").await?;
+    let size = match write_zip(storage, reporter, &mut upload, &files, &folders, locale).await {
+        Ok(size) => {
+            upload.close().await?;
+            size as i64
+        }
+        Err(error) => {
+            let _ = upload.abort().await;
+            return Err(error);
+        }
+    };
 
     // Pending exports are removed by the pending-upload cleanup.
     let txn = InstrumentedDb::from(db).begin_transaction().await?;
@@ -163,6 +118,115 @@ async fn build_export(
             json!({ "download_url": download_url }),
         )
         .await
+}
+
+/// Builds the zip in memory chunk by chunk and streams it into `upload`, so nothing lands on disk.
+async fn write_zip(
+    storage: &Storage,
+    reporter: &ProgressReporter<'_>,
+    upload: &mut opendal::Writer,
+    files: &[Upload],
+    folders: &[Folder],
+    locale: &str,
+) -> eyre::Result<u64> {
+    let buffer = ZipBuffer::default();
+    let mut zip = ZipWriter::new_stream(buffer.clone());
+    let mut used = HashSet::new();
+    let mut sent = 0;
+    let total = files.len();
+    // Small files are fetched ahead in parallel; the zip itself is written in order.
+    let sources: Vec<_> = files
+        .iter()
+        .map(|file| (file.object_key.clone(), file.size))
+        .collect();
+    let mut prefetched = stream::iter(sources)
+        .map(|(key, size)| {
+            let storage = storage.clone();
+            async move {
+                if size <= EXPORT_PREFETCH_MAX_BYTES {
+                    storage.read(&key).await.map(Some)
+                } else {
+                    Ok(None)
+                }
+            }
+        })
+        .buffered(EXPORT_PREFETCH_CONCURRENCY);
+    let mut index = 0;
+    while let Some(bytes) = prefetched.try_next().await? {
+        let file = &files[index];
+        index += 1;
+        zip.start_file(
+            entry_name(folders, file, &mut used),
+            SimpleFileOptions::default()
+                .compression_method(compression_for(file))
+                .large_file(file.size >= u32::MAX as i64),
+        )?;
+        match bytes {
+            Some(bytes) => zip.write_all(&bytes)?,
+            None => {
+                let mut chunks = storage.read_stream(&file.object_key).await?;
+                while let Some(chunk) = chunks.try_next().await? {
+                    zip.write_all(&chunk)?;
+                    sent += buffer.send_to(upload, EXPORT_PART_BYTES).await?;
+                }
+            }
+        }
+        sent += buffer.send_to(upload, EXPORT_PART_BYTES).await?;
+
+        let percent = (index * 99 / total.max(1)) as u8;
+        reporter
+            .report(
+                percent,
+                t!(
+                    "file.export.progress",
+                    locale = locale,
+                    done = index,
+                    total = total
+                )
+                .to_string(),
+            )
+            .await?;
+    }
+    zip.finish()?;
+    sent += buffer.send_to(upload, 1).await?;
+    Ok(sent)
+}
+
+/// Zip output waiting to be sent to storage.
+#[derive(Clone, Default)]
+struct ZipBuffer(Arc<Mutex<Vec<u8>>>);
+
+impl Write for ZipBuffer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .map_err(|_| std::io::Error::other("zip buffer poisoned"))?
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl ZipBuffer {
+    /// Sends the buffered bytes once at least `min` are ready; returns how many were sent.
+    async fn send_to(&self, upload: &mut opendal::Writer, min: usize) -> eyre::Result<u64> {
+        let bytes = {
+            let mut buffer = self
+                .0
+                .lock()
+                .map_err(|_| eyre::eyre!("zip buffer poisoned"))?;
+            if buffer.len() < min {
+                return Ok(0);
+            }
+            std::mem::take(&mut *buffer)
+        };
+        let len = bytes.len() as u64;
+        upload.write(bytes).await?;
+        Ok(len)
+    }
 }
 
 /// Deflates only text-like files; media and archives are already compressed.
@@ -259,13 +323,4 @@ pub async fn store_thumbnail(storage: &Storage, upload: &Upload) -> eyre::Result
         .write(&thumbnail_key, rendered.bytes, rendered.content_type)
         .await?;
     Ok(Some(thumbnail_key))
-}
-
-/// Removes the file when dropped.
-struct TempFile(std::path::PathBuf);
-
-impl Drop for TempFile {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
 }
