@@ -1,16 +1,16 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, io::Write, time::Duration};
 
-use std::time::Duration;
+use futures::{StreamExt, TryStreamExt, stream};
 
 use rust_i18n::t;
 use serde_json::json;
 use toasty::Db;
-use zip::{ZipWriter, write::SimpleFileOptions};
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT,
-        UPLOAD_STATUS_PENDING, UploadKind,
+        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_PREFETCH_CONCURRENCY, EXPORT_PREFETCH_MAX_BYTES,
+        THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{
         r#async::progress::ProgressReporter, context::Context, db::instrumented::InstrumentedDb,
@@ -71,21 +71,46 @@ async fn build_export(
     let temp = TempFile(std::env::temp_dir().join(format!("export-{task_id}.zip")));
     let mut zip = ZipWriter::new(std::fs::File::create(&temp.0)?);
     let mut used = HashSet::new();
-    for (index, file) in files.iter().enumerate() {
+    // Small files are fetched ahead in parallel; the zip itself is written in order.
+    let sources: Vec<_> = files
+        .iter()
+        .map(|file| (file.object_key.clone(), file.size))
+        .collect();
+    let mut prefetched = stream::iter(sources)
+        .map(|(key, size)| {
+            let storage = storage.clone();
+            async move {
+                if size <= EXPORT_PREFETCH_MAX_BYTES {
+                    storage.read(&key).await.map(Some)
+                } else {
+                    Ok(None)
+                }
+            }
+        })
+        .buffered(EXPORT_PREFETCH_CONCURRENCY);
+    let mut index = 0;
+    while let Some(bytes) = prefetched.try_next().await? {
+        let file = &files[index];
+        index += 1;
         zip.start_file(
             entry_name(&folders, file, &mut used),
-            SimpleFileOptions::default().large_file(file.size >= u32::MAX as i64),
+            SimpleFileOptions::default()
+                .compression_method(compression_for(file))
+                .large_file(file.size >= u32::MAX as i64),
         )?;
-        storage.read_to(&file.object_key, &mut zip).await?;
+        match bytes {
+            Some(bytes) => zip.write_all(&bytes)?,
+            None => storage.read_to(&file.object_key, &mut zip).await?,
+        }
 
-        let percent = ((index + 1) * 90 / total.max(1)) as u8;
+        let percent = (index * 90 / total.max(1)) as u8;
         reporter
             .report(
                 percent,
                 t!(
                     "file.export.progress",
                     locale = locale,
-                    done = index + 1,
+                    done = index,
                     total = total
                 )
                 .to_string(),
@@ -131,6 +156,30 @@ async fn build_export(
             json!({ "download_url": download_url }),
         )
         .await
+}
+
+/// Deflates only text-like files; media and archives are already compressed.
+fn compression_for(file: &Upload) -> CompressionMethod {
+    const TEXT_EXTENSIONS: &[&str] = &[
+        "txt", "md", "csv", "tsv", "log", "json", "xml", "html", "htm", "css", "js", "ts", "sql",
+        "yaml", "yml", "toml", "svg",
+    ];
+    let content_type = file.content_type.as_str();
+    let extension = file
+        .name
+        .as_deref()
+        .and_then(|name| name.rsplit_once('.'))
+        .map(|(_, extension)| extension.to_ascii_lowercase());
+    let text = content_type.starts_with("text/")
+        || ["json", "xml", "javascript", "svg"]
+            .iter()
+            .any(|kind| content_type.contains(kind))
+        || extension.is_some_and(|extension| TEXT_EXTENSIONS.contains(&extension.as_str()));
+    if text {
+        CompressionMethod::Deflated
+    } else {
+        CompressionMethod::Stored
+    }
 }
 
 /// Stores a small preview of an image or EPUB cover next to the original.

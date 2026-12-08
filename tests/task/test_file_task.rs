@@ -31,10 +31,14 @@ async fn test_export_files_zips_and_reports_progress() {
     let storage = test_app.storage.clone().unwrap();
     let context = Context::builder(test_app.begin_transaction().await).build();
     let mut ids = Vec::new();
-    for name in ["a.txt", "b.txt", "skipped.txt"] {
+    for (name, content_type) in [
+        ("a.txt", "text/plain"),
+        ("photo.jpg", "image/jpeg"),
+        ("skipped.txt", "text/plain"),
+    ] {
         let key = format!("file/7/{name}");
         storage
-            .write(&key, b"data".to_vec(), "text/plain")
+            .write(&key, b"data".to_vec(), content_type)
             .await
             .unwrap();
         let upload = upload_repository::create(
@@ -44,7 +48,7 @@ async fn test_export_files_zips_and_reports_progress() {
                 kind: "file".to_string(),
                 object_key: key,
                 name: Some(name.to_string()),
-                content_type: "text/plain".to_string(),
+                content_type: content_type.to_string(),
                 size: 4,
                 status: "attached".to_string(),
                 ..Default::default()
@@ -84,7 +88,12 @@ async fn test_export_files_zips_and_reports_progress() {
             .unwrap()
             .ends_with("export/7/task-1.zip")
     );
-    assert!(storage.stat("export/7/task-1.zip").await.unwrap().is_some());
+    let bytes = storage.read("export/7/task-1.zip").await.unwrap();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let text = archive.by_name("a.txt").unwrap().compression();
+    assert_eq!(text, zip::CompressionMethod::Deflated);
+    let photo = archive.by_name("photo.jpg").unwrap().compression();
+    assert_eq!(photo, zip::CompressionMethod::Stored);
 }
 
 #[tokio::test]

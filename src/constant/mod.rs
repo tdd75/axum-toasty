@@ -9,6 +9,8 @@ pub const UPLOAD_STATUS_ATTACHED: &str = "attached";
 pub const UPLOAD_KIND_EXPORT: &str = "export";
 pub const DOWNLOAD_URL_EXPIRES_SECS: u64 = 3600;
 pub const THUMBNAIL_SIZE: u32 = 320;
+pub const EXPORT_PREFETCH_CONCURRENCY: usize = 8;
+pub const EXPORT_PREFETCH_MAX_BYTES: i64 = 8 * 1024 * 1024;
 pub const THUMBNAIL_MAX_SOURCE_BYTES: i64 = 50 * 1024 * 1024;
 pub const EMAIL_VERIFY_EXPIRES_HOURS: i64 = 24;
 
