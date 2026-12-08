@@ -15,9 +15,10 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use crate::{
     config::setting::MessageType,
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_PART_BYTES, EXPORT_PREFETCH_CONCURRENCY,
-        EXPORT_PREFETCH_MAX_BYTES, EXPORT_QUEUE_POLL_SECS, THUMBNAIL_MAX_SOURCE_BYTES,
-        UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING, UploadKind,
+        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_CONCURRENT_PER_USER, EXPORT_PART_BYTES,
+        EXPORT_PREFETCH_CONCURRENCY, EXPORT_PREFETCH_MAX_BYTES, EXPORT_QUEUE_POLL_SECS,
+        THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_CANCELLED,
+        UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{
         r#async::{TaskType, messaging::MessageProducer, progress::ProgressReporter, publish_task},
@@ -34,7 +35,8 @@ use crate::{
 };
 
 /// Zips the selected files of a user, reporting progress after each file.
-/// Waits for the user's earlier exports by requeueing itself instead of holding a worker.
+/// Waits for the user's earlier exports by requeueing itself instead of holding a worker,
+/// and stops when the export is cancelled.
 #[allow(clippy::too_many_arguments)]
 pub async fn export_files(
     db: Db,
@@ -46,7 +48,11 @@ pub async fn export_files(
     file_ids: &[i32],
     locale: &str,
 ) -> eyre::Result<()> {
-    if !is_export_turn(&db, user_id, task_id).await? {
+    let turn = export_turn(&db, user_id, task_id).await?;
+    if turn == Turn::Cancelled {
+        return cancel_export(db, reporter, user_id, task_id, locale).await;
+    }
+    if turn == Turn::Wait {
         reporter
             .report(0, t!("file.export.queued", locale = locale).to_string())
             .await?;
@@ -75,6 +81,9 @@ pub async fn export_files(
     )
     .await;
     if let Err(error) = &result {
+        if error.is::<ExportCancelled>() {
+            return cancel_export(db, reporter, user_id, task_id, locale).await;
+        }
         tracing::error!("Export {} failed: {}", task_id, error);
         // Lets the next queued export run.
         let txn = InstrumentedDb::from(db).begin_transaction().await?;
@@ -89,10 +98,19 @@ pub async fn export_files(
     result
 }
 
-/// True when no older export of the user is still queued or running.
-async fn is_export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<bool> {
+#[derive(PartialEq)]
+enum Turn {
+    Run,
+    Wait,
+    Cancelled,
+}
+
+/// Runs when fewer than `EXPORT_CONCURRENT_PER_USER` older exports of the user are still unfinished.
+async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn> {
+    let object_key = export_object_key(user_id, task_id);
     let txn = InstrumentedDb::from(db.clone()).begin_transaction().await?;
     let context = Context::builder(txn).build();
+    let own = upload_repository::find_by_object_key(&context, &object_key).await?;
     let unfinished = upload_repository::find_unfinished_exports(
         &context,
         user_id,
@@ -102,13 +120,74 @@ async fn is_export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<bo
     )
     .await?;
     context.commit().await?;
-    let object_key = export_object_key(user_id, task_id);
-    Ok(unfinished
-        .first()
-        .is_none_or(|first| first.object_key == object_key)
-        || !unfinished
-            .iter()
-            .any(|upload| upload.object_key == object_key))
+    if own.is_some_and(|own| own.status == UPLOAD_STATUS_CANCELLED) {
+        return Ok(Turn::Cancelled);
+    }
+    // A missing record (not committed yet, or older than the window) does not hold the task back.
+    let ahead = unfinished
+        .iter()
+        .position(|upload| upload.object_key == object_key)
+        .unwrap_or(0);
+    Ok(if ahead < EXPORT_CONCURRENT_PER_USER {
+        Turn::Run
+    } else {
+        Turn::Wait
+    })
+}
+
+/// Drops a cancelled export's record and tells the client.
+async fn cancel_export(
+    db: Db,
+    reporter: &ProgressReporter<'_>,
+    user_id: i32,
+    task_id: &str,
+    locale: &str,
+) -> eyre::Result<()> {
+    let txn = InstrumentedDb::from(db).begin_transaction().await?;
+    let context = Context::builder(txn).build();
+    upload_repository::delete_by_object_keys(&context, &[export_object_key(user_id, task_id)])
+        .await?;
+    context.commit().await?;
+    reporter
+        .fail(t!("file.export.cancelled", locale = locale).to_string())
+        .await
+}
+
+#[derive(Debug)]
+struct ExportCancelled;
+
+impl std::fmt::Display for ExportCancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("export cancelled")
+    }
+}
+
+impl std::error::Error for ExportCancelled {}
+
+/// Looks up whether the export was cancelled, at most every couple of seconds.
+struct CancelCheck {
+    db: Db,
+    object_key: String,
+    checked_at: std::time::Instant,
+}
+
+impl CancelCheck {
+    async fn check(&mut self) -> eyre::Result<()> {
+        if self.checked_at.elapsed() < Duration::from_secs(2) {
+            return Ok(());
+        }
+        self.checked_at = std::time::Instant::now();
+        let txn = InstrumentedDb::from(self.db.clone())
+            .begin_transaction()
+            .await?;
+        let context = Context::builder(txn).build();
+        let upload = upload_repository::find_by_object_key(&context, &self.object_key).await?;
+        context.commit().await?;
+        if upload.is_some_and(|upload| upload.status == UPLOAD_STATUS_CANCELLED) {
+            return Err(ExportCancelled.into());
+        }
+        Ok(())
+    }
 }
 
 async fn build_export(
@@ -138,8 +217,23 @@ async fn build_export(
     context.commit().await?;
 
     let object_key = export_object_key(user_id, task_id);
+    let mut cancel = CancelCheck {
+        db: db.clone(),
+        object_key: object_key.clone(),
+        checked_at: std::time::Instant::now(),
+    };
     let mut upload = storage.writer(&object_key, "application/zip").await?;
-    let size = match write_zip(storage, reporter, &mut upload, &files, &folders, locale).await {
+    let written = write_zip(
+        storage,
+        reporter,
+        &mut cancel,
+        &mut upload,
+        &files,
+        &folders,
+        locale,
+    )
+    .await;
+    let size = match written {
         Ok(size) => {
             upload.close().await?;
             size as i64
@@ -189,6 +283,7 @@ async fn build_export(
 async fn write_zip(
     storage: &Storage,
     reporter: &ProgressReporter<'_>,
+    cancel: &mut CancelCheck,
     upload: &mut opendal::Writer,
     files: &[Upload],
     folders: &[Folder],
@@ -233,10 +328,12 @@ async fn write_zip(
                 while let Some(chunk) = chunks.try_next().await? {
                     zip.write_all(&chunk)?;
                     sent += buffer.send_to(upload, EXPORT_PART_BYTES).await?;
+                    cancel.check().await?;
                 }
             }
         }
         sent += buffer.send_to(upload, EXPORT_PART_BYTES).await?;
+        cancel.check().await?;
 
         let percent = (index * 99 / total.max(1)) as u8;
         reporter

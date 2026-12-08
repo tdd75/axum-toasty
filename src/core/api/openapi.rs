@@ -58,6 +58,7 @@ impl Modify for SecurityAddon {
         file_api::delete_file,
         health_api::check_health,
         file_api::export_file,
+        file_api::cancel_export,
         file_api::move_file,
         file_api::check_file_conflicts,
         file_api::share_file,

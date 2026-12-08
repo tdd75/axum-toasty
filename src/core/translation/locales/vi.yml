@@ -96,6 +96,8 @@ file:
     progress: "Đã thêm %{done}/%{total} tệp"
     completed: "Đã nén %{total} tệp"
     failed: "Không thể tạo tệp zip"
+    cancelled: "Đã huỷ xuất tệp"
+    not_found: "Không tìm thấy lượt xuất hoặc nó đã xong"
 
 folder:
   not_found: "Không tìm thấy thư mục"

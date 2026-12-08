@@ -128,6 +128,10 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
                 .delete(file_api::delete_file),
         )
         .route("/api/v1/file/export/", post(file_api::export_file))
+        .route(
+            "/api/v1/file/export/{task_id}/",
+            axum::routing::delete(file_api::cancel_export),
+        )
         .route("/api/v1/file/move/", post(file_api::move_file))
         .route(
             "/api/v1/file/conflicts/",

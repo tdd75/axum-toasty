@@ -155,6 +155,55 @@ async fn test_file_export_rejects_when_queue_is_full() {
 }
 
 #[tokio::test]
+async fn test_file_export_cancel() {
+    let (test_app, token) = setup().await;
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let user = user_repository::find_by_email(&context, "user@example.com")
+        .await
+        .unwrap()
+        .unwrap();
+    let key = format!("export/{}/task-1.zip", user.id);
+    upload_repository::create(
+        &context,
+        Upload {
+            user_id: user.id,
+            kind: "export".to_string(),
+            object_key: key.clone(),
+            content_type: "application/zip".to_string(),
+            status: "exporting".to_string(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    context.commit().await.unwrap();
+    let client = Client::new();
+
+    let response = client
+        .delete(url(&test_app, "/file/export/task-1/"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let upload = upload_repository::find_by_object_key(&context, &key)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(upload.status, "cancelled");
+    context.commit().await.unwrap();
+
+    let response = client
+        .delete(url(&test_app, "/file/export/unknown/"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
 async fn test_presign_rejects_uploads_over_quota() {
     let (test_app, token) = setup().await;
     let context = Context::builder(test_app.begin_transaction().await).build();

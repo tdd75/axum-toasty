@@ -96,6 +96,8 @@ file:
     progress: "Added %{done}/%{total} files"
     completed: "Zipped %{total} files"
     failed: "Could not create the zip file"
+    cancelled: "Export cancelled"
+    not_found: "Export not found or already finished"
 
 folder:
   not_found: "Folder not found"

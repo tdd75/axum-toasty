@@ -37,6 +37,16 @@ pub async fn find_by_id(context: &Context, id: i32) -> Result<Option<Upload>> {
         .await?)
 }
 
+pub async fn find_by_object_key(context: &Context, object_key: &str) -> Result<Option<Upload>> {
+    let mut txn = context.txn();
+    Ok(Query::<List<Upload>>::all()
+        .filter(Upload::fields().object_key().eq(object_key))
+        .exec(&mut txn)
+        .await?
+        .into_iter()
+        .next())
+}
+
 pub async fn find_by_share_token(context: &Context, token: &str) -> Result<Option<Upload>> {
     let mut txn = context.txn();
     Ok(Upload::filter(Upload::fields().share_token().eq(token))
