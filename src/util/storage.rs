@@ -155,31 +155,37 @@ impl Storage {
         Ok(())
     }
 
-    /// Uploads a local file in chunks; returns its size.
-    pub async fn write_file(
+    /// Uploads a local file in parallel chunks, calling `on_progress` with the bytes sent; returns its size.
+    pub async fn write_file<F, Fut>(
         &self,
         key: &str,
         path: &std::path::Path,
         content_type: &str,
-    ) -> eyre::Result<u64> {
+        mut on_progress: F,
+    ) -> eyre::Result<u64>
+    where
+        F: FnMut(u64) -> Fut,
+        Fut: std::future::Future<Output = eyre::Result<()>>,
+    {
         const CHUNK: usize = 8 * 1024 * 1024;
         let mut writer = self
             .operator
             .writer_with(key)
             .content_type(content_type)
             .chunk(CHUNK)
+            .concurrent(4)
             .await?;
         let mut file = tokio::fs::File::open(path).await?;
         let mut size = 0;
         loop {
-            let mut buf = vec![0; CHUNK];
-            let read = file.read(&mut buf).await?;
+            let mut buf = Vec::with_capacity(CHUNK);
+            let read = (&mut file).take(CHUNK as u64).read_to_end(&mut buf).await?;
             if read == 0 {
                 break;
             }
-            buf.truncate(read);
             size += read as u64;
             writer.write(buf).await?;
+            on_progress(size).await?;
         }
         writer.close().await?;
         Ok(size)

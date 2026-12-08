@@ -120,8 +120,15 @@ async fn build_export(
     zip.finish()?.sync_all()?;
 
     let object_key = format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip");
+    let zip_size = std::fs::metadata(&temp.0)?.len().max(1);
     let size = storage
-        .write_file(&object_key, &temp.0, "application/zip")
+        .write_file(&object_key, &temp.0, "application/zip", |sent| {
+            let percent = (90 + sent * 9 / zip_size) as u8;
+            reporter.report(
+                percent,
+                t!("file.export.uploading", locale = locale).to_string(),
+            )
+        })
         .await? as i64;
 
     // Pending exports are removed by the pending-upload cleanup.

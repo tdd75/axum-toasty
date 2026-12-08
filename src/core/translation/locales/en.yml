@@ -92,6 +92,7 @@ file:
     empty: "Select at least one file"
     started: "Preparing your files"
     progress: "Added %{done}/%{total} files"
+    uploading: "Uploading the zip file"
     completed: "Zipped %{total} files"
     failed: "Could not create the zip file"
 
