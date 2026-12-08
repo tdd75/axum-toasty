@@ -4,6 +4,7 @@ pub mod file;
 pub mod folder;
 pub mod health;
 pub mod passkey;
+pub mod system_config;
 pub mod task;
 pub mod upload;
 pub mod user;

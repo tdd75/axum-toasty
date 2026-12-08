@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::{
     config::setting::MessageType,
-    constant::{EXPORT_QUEUE_MAX, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UploadKind},
+    constant::{CONFIG_EXPORT_QUEUE_MAX, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UploadKind},
     core::{
         r#async::{TaskType, publish_task},
         context::Context,
@@ -13,7 +13,7 @@ use crate::{
     dto::file_dto::{FileExportDTO, FileExportTaskDTO},
     model::upload::Upload,
     repository::{folder_repository, upload_repository},
-    service::{folder_service, upload_service},
+    service::{folder_service, system_config_service, upload_service},
 };
 
 /// Queues a zip of the selected files behind the user's earlier exports; progress streams on `/ws/v1/task/{task_id}/`.
@@ -58,13 +58,16 @@ pub async fn execute(
     )
     .await
     .map_err(ErrorDTO::map_internal_error)?;
-    if unfinished.len() >= EXPORT_QUEUE_MAX {
+    let queue_max = system_config_service::get(context, CONFIG_EXPORT_QUEUE_MAX)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    if unfinished.len() as i64 >= queue_max {
         return Err(ErrorDTO::new(
             StatusCode::TOO_MANY_REQUESTS,
             t!(
                 "file.export.queue_full",
                 locale = &context.locale,
-                max = EXPORT_QUEUE_MAX
+                max = queue_max
             )
             .to_string(),
         ));

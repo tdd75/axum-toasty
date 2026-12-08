@@ -216,7 +216,7 @@ Each `kind` (`UploadKind` in `src/constant/`) defines its allowed content types 
 - `DELETE /api/v1/file/{id}/`: deletes the record and the object.
 - `POST /api/v1/file/move/` with `{"file_ids": [1], "folder_ids": [2], "target_id": 3}`: moves files and folders into a folder, or to the top level when `target_id` is absent (`204`). A folder cannot move into itself or its subfolders.
 - `POST /api/v1/file/{id}/share/`: turns on a public link and returns the file with its `share_token`. Anyone opening `GET /api/v1/share/{share_token}/` is redirected to the file, shown inline under its original name. `DELETE` on the same path turns the link off.
-- `POST /api/v1/file/export/` with `{"ids": [1, 2], "folder_ids": [3]}`: returns `202` with a `task_id` and zips the selected files, and everything inside the selected folders, in the background, keeping the folder layout. Only text-like files are deflated; media and archives are stored as-is, small files are fetched from storage in parallel, and the zip streams straight into a multipart upload without touching the disk. Progress arrives on `/ws/v1/task/{task_id}/`; the final message carries `result.download_url`. Zips are stored as pending uploads and cleaned up after 24 hours. Each user runs up to two exports at once: later ones wait in a queue (reporting a waiting message) and start when an earlier one finishes, or after an hour if a worker died. Up to 5 can be unfinished; more return `429`.
+- `POST /api/v1/file/export/` with `{"ids": [1, 2], "folder_ids": [3]}`: returns `202` with a `task_id` and zips the selected files, and everything inside the selected folders, in the background, keeping the folder layout. Only text-like files are deflated; media and archives are stored as-is, small files are fetched from storage in parallel, and the zip streams straight into a multipart upload without touching the disk. Progress arrives on `/ws/v1/task/{task_id}/`; the final message carries `result.download_url`. Zips are stored as pending uploads and cleaned up after 24 hours. Each user runs up to `export.concurrent_per_user` exports at once: later ones wait in a queue (reporting a waiting message) and start when an earlier one finishes, or after an hour if a worker died. Up to `export.queue_max` can be unfinished; more return `429`.
 - `DELETE /api/v1/file/export/{task_id}/`: cancels a queued or running export (`204`, or `404` once it finished); its task reports `Export cancelled` within a few seconds.
 
 Folders live under `/api/v1/folder/`:
@@ -231,6 +231,23 @@ Browser uploads need a CORS rule on the bucket that allows `PUT` with the `conte
 
 - Cloudflare R2: `S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com`, `S3_REGION=auto`, and `S3_PUBLIC_URL` set to the bucket's public domain.
 - AWS S3: `S3_ENDPOINT=https://s3.<region>.amazonaws.com`, `S3_REGION=<region>`. Allow public reads on `avatar/*` (bucket policy) or put CloudFront in front and set `S3_PUBLIC_URL` to it.
+
+### System Config
+
+Admins can change some limits at runtime without a deploy. Each one is declared in `SYSTEM_CONFIGS` (`src/constant/mod.rs`) with a default and an allowed range; the `system_configs` table only stores overrides, so a key without a row uses its default. Values are read from the database when needed, so changes apply on every instance right away.
+
+- `GET /api/v1/admin/config/`: every config with `value` (in effect), `default_value`, `min`, `max`, a localized `description` and `updated_at` (`null` while the default applies).
+- `POST /api/v1/admin/config/` with `{"key": "export.concurrent_per_user", "value": 3}`: sets an override (`201`; `409` if already set, `404` for unknown keys, `400` when out of range).
+- `GET /api/v1/admin/config/{key}/`, `PATCH /api/v1/admin/config/{key}/` with `{"value": 3}` (creates the override if missing), `DELETE /api/v1/admin/config/{key}/` (back to the default, `204`).
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `export.concurrent_per_user` | 2 | Exports one user runs at once |
+| `export.queue_max` | 5 | Unfinished exports per user, running or waiting |
+| `export.prefetch_concurrency` | 8 | Files fetched in parallel while zipping |
+| `export.prefetch_max_mb` | 8 | Files up to this size are fetched ahead into memory |
+| `download.url_expires_minutes` | 60 | Lifetime of download links (previews stay at one hour) |
+| `upload.pending_ttl_hours` | 24 | Age at which unfinished uploads and export zips are removed |
 
 ## Database Backups
 

@@ -99,6 +99,17 @@ file:
     cancelled: "Export cancelled"
     not_found: "Export not found or already finished"
 
+config:
+  not_found: "Unknown config key"
+  exists: "This config is already set; update it instead"
+  out_of_range: "Value must be between %{min} and %{max}"
+  export.concurrent_per_user: "Exports one user can run at the same time"
+  export.queue_max: "Unfinished exports one user can have, running or waiting"
+  export.prefetch_concurrency: "Files fetched in parallel while building a zip"
+  export.prefetch_max_mb: "Files up to this size (MB) are fetched ahead into memory"
+  download.url_expires_minutes: "Minutes a download link stays valid"
+  upload.pending_ttl_hours: "Hours before unfinished uploads and export zips are removed"
+
 folder:
   not_found: "Folder not found"
   move_into_itself: "A folder cannot be moved into itself"

@@ -99,6 +99,17 @@ file:
     cancelled: "Đã huỷ xuất tệp"
     not_found: "Không tìm thấy lượt xuất hoặc nó đã xong"
 
+config:
+  not_found: "Không có cấu hình này"
+  exists: "Cấu hình này đã được đặt; hãy cập nhật thay vì tạo mới"
+  out_of_range: "Giá trị phải từ %{min} đến %{max}"
+  export.concurrent_per_user: "Số lượt xuất tệp một người được chạy cùng lúc"
+  export.queue_max: "Số lượt xuất chưa xong tối đa của một người, kể cả đang chờ"
+  export.prefetch_concurrency: "Số tệp tải song song khi tạo tệp zip"
+  export.prefetch_max_mb: "Tệp nhỏ hơn mức này (MB) được tải trước vào bộ nhớ"
+  download.url_expires_minutes: "Số phút link tải còn hiệu lực"
+  upload.pending_ttl_hours: "Số giờ trước khi xoá tệp tải lên dở dang và tệp zip đã xuất"
+
 folder:
   not_found: "Không tìm thấy thư mục"
   move_into_itself: "Không thể di chuyển thư mục vào chính nó"

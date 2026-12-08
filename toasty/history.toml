@@ -34,3 +34,8 @@ snapshot_name = "0005_snapshot.toml"
 id = 4810934480722373301
 name = "0006_normalize_names_nfc.sql"
 snapshot_name = "0006_snapshot.toml"
+
+[[migrations]]
+id = 8329144525161497630
+name = "0007_add_system_configs.sql"
+snapshot_name = "0007_snapshot.toml"

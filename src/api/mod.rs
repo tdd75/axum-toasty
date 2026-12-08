@@ -5,6 +5,7 @@ pub mod folder_api;
 pub mod health_api;
 pub mod passkey_api;
 pub mod runbook_api;
+pub mod system_config_api;
 pub mod task_ws;
 pub mod upload_api;
 pub mod user_api;

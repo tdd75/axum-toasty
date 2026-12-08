@@ -3,25 +3,75 @@ use strum::AsRefStr;
 use utoipa::ToSchema;
 
 pub const UPLOAD_URL_EXPIRES_SECS: u64 = 600;
-pub const UPLOAD_PENDING_TTL_HOURS: i64 = 24;
 pub const UPLOAD_STATUS_PENDING: &str = "pending";
 pub const UPLOAD_STATUS_ATTACHED: &str = "attached";
-/// An export zip queued or being built; a user's exports run one at a time.
+/// An export zip queued or being built.
 pub const UPLOAD_STATUS_EXPORTING: &str = "exporting";
 /// Older unfinished exports are treated as dead and no longer hold the queue.
 pub const EXPORT_RUNNING_MAX_MINUTES: i64 = 60;
 pub const UPLOAD_STATUS_CANCELLED: &str = "cancelled";
-pub const EXPORT_CONCURRENT_PER_USER: usize = 2;
-pub const EXPORT_QUEUE_MAX: usize = 5;
 pub const EXPORT_QUEUE_POLL_SECS: u64 = 3;
 pub const UPLOAD_KIND_EXPORT: &str = "export";
-pub const DOWNLOAD_URL_EXPIRES_SECS: u64 = 3600;
+/// Preview and thumbnail links in file lists; download links use `download.url_expires_minutes`.
+pub const PREVIEW_URL_EXPIRES_SECS: u64 = 3600;
 pub const THUMBNAIL_SIZE: u32 = 320;
 pub const EXPORT_PART_BYTES: usize = 8 * 1024 * 1024;
-pub const EXPORT_PREFETCH_CONCURRENCY: usize = 8;
-pub const EXPORT_PREFETCH_MAX_BYTES: i64 = 8 * 1024 * 1024;
 pub const THUMBNAIL_MAX_SOURCE_BYTES: i64 = 50 * 1024 * 1024;
 pub const EMAIL_VERIFY_EXPIRES_HOURS: i64 = 24;
+
+/// A setting admins can change at runtime; its description lives under `config.<key>` in the locales.
+pub struct SystemConfigDef {
+    pub key: &'static str,
+    pub default: i64,
+    pub min: i64,
+    pub max: i64,
+}
+
+pub const CONFIG_EXPORT_CONCURRENT_PER_USER: &str = "export.concurrent_per_user";
+pub const CONFIG_EXPORT_QUEUE_MAX: &str = "export.queue_max";
+pub const CONFIG_EXPORT_PREFETCH_CONCURRENCY: &str = "export.prefetch_concurrency";
+pub const CONFIG_EXPORT_PREFETCH_MAX_MB: &str = "export.prefetch_max_mb";
+pub const CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES: &str = "download.url_expires_minutes";
+pub const CONFIG_UPLOAD_PENDING_TTL_HOURS: &str = "upload.pending_ttl_hours";
+
+pub const SYSTEM_CONFIGS: &[SystemConfigDef] = &[
+    SystemConfigDef {
+        key: CONFIG_EXPORT_CONCURRENT_PER_USER,
+        default: 2,
+        min: 1,
+        max: 10,
+    },
+    SystemConfigDef {
+        key: CONFIG_EXPORT_QUEUE_MAX,
+        default: 5,
+        min: 1,
+        max: 50,
+    },
+    SystemConfigDef {
+        key: CONFIG_EXPORT_PREFETCH_CONCURRENCY,
+        default: 8,
+        min: 1,
+        max: 32,
+    },
+    SystemConfigDef {
+        key: CONFIG_EXPORT_PREFETCH_MAX_MB,
+        default: 8,
+        min: 0,
+        max: 64,
+    },
+    SystemConfigDef {
+        key: CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES,
+        default: 60,
+        min: 5,
+        max: 7 * 24 * 60,
+    },
+    SystemConfigDef {
+        key: CONFIG_UPLOAD_PENDING_TTL_HOURS,
+        default: 24,
+        min: 1,
+        max: 24 * 30,
+    },
+];
 
 pub const ROLE_ADMIN: &str = "admin";
 pub const ROLE_USER: &str = "user";

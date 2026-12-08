@@ -15,10 +15,10 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use crate::{
     config::setting::MessageType,
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_CONCURRENT_PER_USER, EXPORT_PART_BYTES,
-        EXPORT_PREFETCH_CONCURRENCY, EXPORT_PREFETCH_MAX_BYTES, EXPORT_QUEUE_POLL_SECS,
-        THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_CANCELLED,
-        UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING, UploadKind,
+        CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES, CONFIG_EXPORT_CONCURRENT_PER_USER,
+        CONFIG_EXPORT_PREFETCH_CONCURRENCY, CONFIG_EXPORT_PREFETCH_MAX_MB, EXPORT_PART_BYTES,
+        EXPORT_QUEUE_POLL_SECS, THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT,
+        UPLOAD_STATUS_CANCELLED, UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{
         r#async::{TaskType, messaging::MessageProducer, progress::ProgressReporter, publish_task},
@@ -28,7 +28,7 @@ use crate::{
     model::{folder::Folder, upload::Upload},
     repository::{folder_repository, upload_repository},
     service::{
-        folder_service,
+        folder_service, system_config_service,
         upload_service::{self, export_object_key},
     },
     util::{storage::Storage, thumbnail},
@@ -105,7 +105,7 @@ enum Turn {
     Cancelled,
 }
 
-/// Runs when fewer than `EXPORT_CONCURRENT_PER_USER` older exports of the user are still unfinished.
+/// Runs when fewer than `export.concurrent_per_user` older exports of the user are still unfinished.
 async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn> {
     let object_key = export_object_key(user_id, task_id);
     let txn = InstrumentedDb::from(db.clone()).begin_transaction().await?;
@@ -119,6 +119,8 @@ async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn>
         &upload_service::export_running_since(),
     )
     .await?;
+    let concurrent =
+        system_config_service::get(&context, CONFIG_EXPORT_CONCURRENT_PER_USER).await?;
     context.commit().await?;
     if own.is_some_and(|own| own.status == UPLOAD_STATUS_CANCELLED) {
         return Ok(Turn::Cancelled);
@@ -128,7 +130,7 @@ async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn>
         .iter()
         .position(|upload| upload.object_key == object_key)
         .unwrap_or(0);
-    Ok(if ahead < EXPORT_CONCURRENT_PER_USER {
+    Ok(if (ahead as i64) < concurrent {
         Turn::Run
     } else {
         Turn::Wait
@@ -214,6 +216,16 @@ async fn build_export(
     .await?;
     let folders = folder_repository::find_by_user(&context, user_id).await?;
     let total = files.len();
+    let prefetch = Prefetch {
+        concurrency: system_config_service::get(&context, CONFIG_EXPORT_PREFETCH_CONCURRENCY)
+            .await? as usize,
+        max_bytes: system_config_service::get(&context, CONFIG_EXPORT_PREFETCH_MAX_MB).await?
+            * 1024
+            * 1024,
+    };
+    let download_expiry = system_config_service::get(&context, CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES)
+        .await? as u64
+        * 60;
     context.commit().await?;
 
     let object_key = export_object_key(user_id, task_id);
@@ -227,6 +239,7 @@ async fn build_export(
         storage,
         reporter,
         &mut cancel,
+        &prefetch,
         &mut upload,
         &files,
         &folders,
@@ -268,7 +281,7 @@ async fn build_export(
         .presign_download(
             &object_key,
             "files.zip",
-            Duration::from_secs(DOWNLOAD_URL_EXPIRES_SECS),
+            Duration::from_secs(download_expiry),
         )
         .await?;
     reporter
@@ -279,11 +292,19 @@ async fn build_export(
         .await
 }
 
+/// Files up to `max_bytes` are fetched ahead, `concurrency` at a time.
+struct Prefetch {
+    concurrency: usize,
+    max_bytes: i64,
+}
+
 /// Builds the zip in memory chunk by chunk and streams it into `upload`, so nothing lands on disk.
+#[allow(clippy::too_many_arguments)]
 async fn write_zip(
     storage: &Storage,
     reporter: &ProgressReporter<'_>,
     cancel: &mut CancelCheck,
+    prefetch: &Prefetch,
     upload: &mut opendal::Writer,
     files: &[Upload],
     folders: &[Folder],
@@ -299,18 +320,19 @@ async fn write_zip(
         .iter()
         .map(|file| (file.object_key.clone(), file.size))
         .collect();
+    let max_bytes = prefetch.max_bytes;
     let mut prefetched = stream::iter(sources)
         .map(|(key, size)| {
             let storage = storage.clone();
             async move {
-                if size <= EXPORT_PREFETCH_MAX_BYTES {
+                if size <= max_bytes {
                     storage.read(&key).await.map(Some)
                 } else {
                     Ok(None)
                 }
             }
         })
-        .buffered(EXPORT_PREFETCH_CONCURRENCY);
+        .buffered(prefetch.concurrency);
     let mut index = 0;
     while let Some(bytes) = prefetched.try_next().await? {
         let file = &files[index];

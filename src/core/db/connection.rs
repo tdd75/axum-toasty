@@ -12,7 +12,8 @@ pub async fn get_db(setting: &Setting) -> eyre::Result<Db> {
             crate::model::passkey::Passkey,
             crate::model::passkey_challenge::PasskeyChallenge,
             crate::model::upload::Upload,
-            crate::model::folder::Folder
+            crate::model::folder::Folder,
+            crate::model::system_config::SystemConfig
         ))
         .max_pool_size(32)
         .pool_max_connection_idle_time(Some(Duration::from_secs(60)))

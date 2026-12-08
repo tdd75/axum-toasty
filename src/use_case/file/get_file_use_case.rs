@@ -1,9 +1,7 @@
-use std::time::Duration;
-
 use axum::http::StatusCode;
 
 use crate::{
-    constant::{DOWNLOAD_URL_EXPIRES_SECS, UploadKind},
+    constant::UploadKind,
     core::{
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
@@ -18,7 +16,7 @@ pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<FileDTO>,
         .presign_download(
             &upload.object_key,
             upload.name.as_deref().unwrap_or("file"),
-            Duration::from_secs(DOWNLOAD_URL_EXPIRES_SECS),
+            upload_service::download_expiry(context).await?,
         )
         .await
         .map_err(ErrorDTO::map_internal_error)?;

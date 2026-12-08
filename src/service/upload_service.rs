@@ -5,13 +5,14 @@ use rust_i18n::t;
 
 use crate::{
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_RUNNING_MAX_MINUTES, UPLOAD_KIND_EXPORT,
-        UPLOAD_STATUS_ATTACHED, UPLOAD_STATUS_PENDING, UploadKind,
+        CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES, EXPORT_RUNNING_MAX_MINUTES, PREVIEW_URL_EXPIRES_SECS,
+        UPLOAD_KIND_EXPORT, UPLOAD_STATUS_ATTACHED, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{context::Context, dto::error_dto::ErrorDTO},
     dto::file_dto::FileDTO,
     model::{upload::Upload, user::User},
     repository::upload_repository,
+    service::system_config_service,
     util::storage::Storage,
 };
 
@@ -215,7 +216,7 @@ fn format_bytes(bytes: u64) -> String {
 /// File DTO with short-lived preview and thumbnail links.
 pub async fn file_dto(context: &Context, upload: Upload) -> Result<FileDTO, ErrorDTO> {
     let storage = storage(context)?;
-    let expires = Duration::from_secs(DOWNLOAD_URL_EXPIRES_SECS);
+    let expires = Duration::from_secs(PREVIEW_URL_EXPIRES_SECS);
     let preview_url = storage
         .presign_preview(&upload.object_key, None, expires)
         .await
@@ -282,4 +283,12 @@ pub fn export_object_key(user_id: i32, task_id: &str) -> String {
 /// Exports created after this still count as queued or running.
 pub fn export_running_since() -> String {
     (chrono::Utc::now() - chrono::Duration::minutes(EXPORT_RUNNING_MAX_MINUTES)).to_rfc3339()
+}
+
+/// How long download links stay valid, as set in `download.url_expires_minutes`.
+pub async fn download_expiry(context: &Context) -> Result<Duration, ErrorDTO> {
+    let minutes = system_config_service::get(context, CONFIG_DOWNLOAD_URL_EXPIRES_MINUTES)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    Ok(Duration::from_secs(minutes as u64 * 60))
 }

@@ -3,11 +3,12 @@ use toasty::Db;
 
 use crate::{
     constant::{
-        UPLOAD_PENDING_TTL_HOURS, UPLOAD_STATUS_CANCELLED, UPLOAD_STATUS_EXPORTING,
+        CONFIG_UPLOAD_PENDING_TTL_HOURS, UPLOAD_STATUS_CANCELLED, UPLOAD_STATUS_EXPORTING,
         UPLOAD_STATUS_PENDING,
     },
     core::{context::Context, db::instrumented::InstrumentedDb},
     repository::upload_repository,
+    service::system_config_service,
     util::storage::Storage,
 };
 
@@ -15,7 +16,8 @@ pub async fn clean_pending_uploads(db: Db, storage: &Storage) -> eyre::Result<()
     let txn = InstrumentedDb::from(db).begin_transaction().await?;
     let context = Context::builder(txn).build();
 
-    let created_before = (Utc::now() - Duration::hours(UPLOAD_PENDING_TTL_HOURS)).to_rfc3339();
+    let ttl_hours = system_config_service::get(&context, CONFIG_UPLOAD_PENDING_TTL_HOURS).await?;
+    let created_before = (Utc::now() - Duration::hours(ttl_hours)).to_rfc3339();
     let mut uploads =
         upload_repository::find_stale(&context, UPLOAD_STATUS_PENDING, &created_before).await?;
     // Exports left behind by a crashed worker.
