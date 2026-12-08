@@ -119,26 +119,28 @@ async fn test_file_export_requires_task_queue() {
 }
 
 #[tokio::test]
-async fn test_file_export_rejects_second_running_export() {
+async fn test_file_export_rejects_when_queue_is_full() {
     let (test_app, token) = setup().await;
     let context = Context::builder(test_app.begin_transaction().await).build();
     let user = user_repository::find_by_email(&context, "user@example.com")
         .await
         .unwrap()
         .unwrap();
-    upload_repository::create(
-        &context,
-        Upload {
-            user_id: user.id,
-            kind: "export".to_string(),
-            object_key: "export/running.zip".to_string(),
-            content_type: "application/zip".to_string(),
-            status: "exporting".to_string(),
-            ..Default::default()
-        },
-    )
-    .await
-    .unwrap();
+    for index in 0..5 {
+        upload_repository::create(
+            &context,
+            Upload {
+                user_id: user.id,
+                kind: "export".to_string(),
+                object_key: format!("export/queued-{index}.zip"),
+                content_type: "application/zip".to_string(),
+                status: "exporting".to_string(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    }
     context.commit().await.unwrap();
 
     let response = Client::new()
@@ -149,7 +151,7 @@ async fn test_file_export_rejects_second_running_export() {
         .await
         .unwrap();
 
-    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]

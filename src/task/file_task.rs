@@ -13,30 +13,57 @@ use toasty::Db;
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
+    config::setting::MessageType,
     constant::{
         DOWNLOAD_URL_EXPIRES_SECS, EXPORT_PART_BYTES, EXPORT_PREFETCH_CONCURRENCY,
-        EXPORT_PREFETCH_MAX_BYTES, THUMBNAIL_MAX_SOURCE_BYTES, UPLOAD_KIND_EXPORT,
-        UPLOAD_STATUS_PENDING, UploadKind,
+        EXPORT_PREFETCH_MAX_BYTES, EXPORT_QUEUE_POLL_SECS, THUMBNAIL_MAX_SOURCE_BYTES,
+        UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{
-        r#async::progress::ProgressReporter, context::Context, db::instrumented::InstrumentedDb,
+        r#async::{TaskType, messaging::MessageProducer, progress::ProgressReporter, publish_task},
+        context::Context,
+        db::instrumented::InstrumentedDb,
     },
     model::{folder::Folder, upload::Upload},
     repository::{folder_repository, upload_repository},
-    service::{folder_service, upload_service::export_object_key},
+    service::{
+        folder_service,
+        upload_service::{self, export_object_key},
+    },
     util::{storage::Storage, thumbnail},
 };
 
 /// Zips the selected files of a user, reporting progress after each file.
+/// Waits for the user's earlier exports by requeueing itself instead of holding a worker.
+#[allow(clippy::too_many_arguments)]
 pub async fn export_files(
     db: Db,
     storage: &Storage,
+    producer: &dyn MessageProducer,
     reporter: &ProgressReporter<'_>,
     task_id: &str,
     user_id: i32,
     file_ids: &[i32],
     locale: &str,
 ) -> eyre::Result<()> {
+    if !is_export_turn(&db, user_id, task_id).await? {
+        reporter
+            .report(0, t!("file.export.queued", locale = locale).to_string())
+            .await?;
+        tokio::time::sleep(Duration::from_secs(EXPORT_QUEUE_POLL_SECS)).await;
+        return publish_task(
+            producer,
+            TaskType::ExportFiles {
+                task_id: task_id.to_string(),
+                user_id,
+                file_ids: file_ids.to_vec(),
+                locale: locale.to_string(),
+            },
+            Some(MessageType::Tasks.as_ref()),
+        )
+        .await;
+    }
+
     let result = build_export(
         db.clone(),
         storage,
@@ -49,7 +76,7 @@ pub async fn export_files(
     .await;
     if let Err(error) = &result {
         tracing::error!("Export {} failed: {}", task_id, error);
-        // Frees the user to start another export.
+        // Lets the next queued export run.
         let txn = InstrumentedDb::from(db).begin_transaction().await?;
         let context = Context::builder(txn).build();
         upload_repository::delete_by_object_keys(&context, &[export_object_key(user_id, task_id)])
@@ -60,6 +87,28 @@ pub async fn export_files(
             .await?;
     }
     result
+}
+
+/// True when no older export of the user is still queued or running.
+async fn is_export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<bool> {
+    let txn = InstrumentedDb::from(db.clone()).begin_transaction().await?;
+    let context = Context::builder(txn).build();
+    let unfinished = upload_repository::find_unfinished_exports(
+        &context,
+        user_id,
+        UPLOAD_KIND_EXPORT,
+        UPLOAD_STATUS_EXPORTING,
+        &upload_service::export_running_since(),
+    )
+    .await?;
+    context.commit().await?;
+    let object_key = export_object_key(user_id, task_id);
+    Ok(unfinished
+        .first()
+        .is_none_or(|first| first.object_key == object_key)
+        || !unfinished
+            .iter()
+            .any(|upload| upload.object_key == object_key))
 }
 
 async fn build_export(

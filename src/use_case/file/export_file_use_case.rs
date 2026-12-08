@@ -4,9 +4,7 @@ use uuid::Uuid;
 
 use crate::{
     config::setting::MessageType,
-    constant::{
-        EXPORT_RUNNING_MAX_MINUTES, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UploadKind,
-    },
+    constant::{EXPORT_QUEUE_MAX, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_EXPORTING, UploadKind},
     core::{
         r#async::{TaskType, publish_task},
         context::Context,
@@ -18,7 +16,7 @@ use crate::{
     service::{folder_service, upload_service},
 };
 
-/// Queues a zip of the selected files; progress streams on `/ws/v1/task/{task_id}/`.
+/// Queues a zip of the selected files behind the user's earlier exports; progress streams on `/ws/v1/task/{task_id}/`.
 pub async fn execute(
     context: &Context,
     user_id: i32,
@@ -51,21 +49,24 @@ pub async fn execute(
         ));
     }
     upload_service::storage(context)?;
-    let started_after =
-        (chrono::Utc::now() - chrono::Duration::minutes(EXPORT_RUNNING_MAX_MINUTES)).to_rfc3339();
-    let running = upload_repository::find_running_export(
+    let unfinished = upload_repository::find_unfinished_exports(
         context,
         user_id,
         UPLOAD_KIND_EXPORT,
         UPLOAD_STATUS_EXPORTING,
-        &started_after,
+        &upload_service::export_running_since(),
     )
     .await
     .map_err(ErrorDTO::map_internal_error)?;
-    if running.is_some() {
+    if unfinished.len() >= EXPORT_QUEUE_MAX {
         return Err(ErrorDTO::new(
-            StatusCode::CONFLICT,
-            t!("file.export.running", locale = &context.locale).to_string(),
+            StatusCode::TOO_MANY_REQUESTS,
+            t!(
+                "file.export.queue_full",
+                locale = &context.locale,
+                max = EXPORT_QUEUE_MAX
+            )
+            .to_string(),
         ));
     }
     let producer = context.producer.as_ref().ok_or_else(|| {

@@ -5,8 +5,8 @@ use rust_i18n::t;
 
 use crate::{
     constant::{
-        DOWNLOAD_URL_EXPIRES_SECS, UPLOAD_KIND_EXPORT, UPLOAD_STATUS_ATTACHED,
-        UPLOAD_STATUS_PENDING, UploadKind,
+        DOWNLOAD_URL_EXPIRES_SECS, EXPORT_RUNNING_MAX_MINUTES, UPLOAD_KIND_EXPORT,
+        UPLOAD_STATUS_ATTACHED, UPLOAD_STATUS_PENDING, UploadKind,
     },
     core::{context::Context, dto::error_dto::ErrorDTO},
     dto::file_dto::FileDTO,
@@ -277,4 +277,9 @@ pub async fn delete_files(context: &Context, uploads: Vec<Upload>) -> Result<(),
 
 pub fn export_object_key(user_id: i32, task_id: &str) -> String {
     format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip")
+}
+
+/// Exports created after this still count as queued or running.
+pub fn export_running_since() -> String {
+    (chrono::Utc::now() - chrono::Duration::minutes(EXPORT_RUNNING_MAX_MINUTES)).to_rfc3339()
 }

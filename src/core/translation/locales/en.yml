@@ -90,7 +90,8 @@ file:
   name_invalid: "Names can't be empty, longer than 255 characters or contain / or \\"
   export:
     empty: "Select at least one file"
-    running: "An export is already in progress. Wait for it to finish."
+    queued: "Waiting for your previous export to finish"
+    queue_full: "You already have %{max} exports waiting. Wait for one to finish."
     started: "Preparing your files"
     progress: "Added %{done}/%{total} files"
     completed: "Zipped %{total} files"

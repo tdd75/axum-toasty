@@ -143,6 +143,7 @@ impl TaskHandler<TaskType> for ConcreteTaskHandler {
                 file_task::export_files(
                     self.db.clone(),
                     storage,
+                    self.producer.as_ref().as_ref(),
                     &reporter,
                     task_id,
                     *user_id,

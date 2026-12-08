@@ -70,6 +70,7 @@ async fn test_export_files_zips_and_reports_progress() {
     export_files(
         test_app.db.clone(),
         &storage,
+        &producer,
         &reporter,
         "task-1",
         7,
@@ -102,6 +103,49 @@ async fn test_export_files_zips_and_reports_progress() {
     let mut content = String::new();
     std::io::Read::read_to_string(&mut photo, &mut content).unwrap();
     assert_eq!(content, "data");
+}
+
+#[tokio::test]
+async fn test_export_files_waits_for_earlier_export() {
+    let test_app = TestApp::spawn_app().await;
+    let storage = test_app.storage.clone().unwrap();
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    for task_id in ["task-1", "task-2"] {
+        upload_repository::create(
+            &context,
+            Upload {
+                user_id: 7,
+                kind: "export".to_string(),
+                object_key: format!("export/7/{task_id}.zip"),
+                content_type: "application/zip".to_string(),
+                status: "exporting".to_string(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    }
+    context.commit().await.unwrap();
+
+    let producer = RecordingProducer::default();
+    let reporter = ProgressReporter::new(&producer, None, "task-2".to_string(), 7);
+    export_files(
+        test_app.db.clone(),
+        &storage,
+        &producer,
+        &reporter,
+        "task-2",
+        7,
+        &[1],
+        "en",
+    )
+    .await
+    .unwrap();
+
+    let events = producer.0.into_inner().unwrap();
+    assert_eq!(events[0]["data"]["status"], "running");
+    assert_eq!(events[1]["task"]["type"], "ExportFiles");
+    assert!(storage.stat("export/7/task-2.zip").await.unwrap().is_none());
 }
 
 #[tokio::test]
