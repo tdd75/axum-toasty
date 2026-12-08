@@ -51,6 +51,7 @@ impl Modify for SecurityAddon {
         user_api::get_profile,
         user_api::update_profile,
         upload_api::presign_upload,
+        upload_api::cancel_upload,
         file_api::search_file,
         file_api::create_file,
         file_api::get_file,

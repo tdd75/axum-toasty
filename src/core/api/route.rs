@@ -1,6 +1,6 @@
 use axum::{
     Router,
-    routing::{any, get, post, put},
+    routing::{any, delete, get, post, put},
 };
 use utoipa::OpenApi;
 use utoipa_swagger_ui::{Config, SwaggerUi};
@@ -153,6 +153,7 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
             post(file_api::share_file).delete(file_api::unshare_file),
         )
         .route("/api/v1/upload/presign/", post(upload_api::presign_upload))
+        .route("/api/v1/upload/{id}/", delete(upload_api::cancel_upload))
         .route("/api/v1/task/", get(task_api::search_task_progress))
         .route("/api/v1/admin/stats/", get(admin_api::get_stats))
         .route(

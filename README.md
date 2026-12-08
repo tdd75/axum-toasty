@@ -200,7 +200,7 @@ Files go straight from the client to the bucket through a presigned URL; the API
 curl -X PUT "<upload_url>" -H "content-type: image/png" --data-binary @avatar.png
 ```
 
-Each `kind` (`UploadKind` in `src/constant/`) defines its allowed content types and maximum size; `avatar` accepts JPEG, PNG, WebP or GIF up to 5 MB. To add an upload type, add a kind and call `upload_service::attach` from the endpoint that receives the `*_upload_id`. Uploads are tracked in the `uploads` table; ones never attached are removed by an hourly cron task after 24 hours.
+Each `kind` (`UploadKind` in `src/constant/`) defines its allowed content types and maximum size; `avatar` accepts JPEG, PNG, WebP or GIF up to 5 MB. To add an upload type, add a kind and call `upload_service::attach` from the endpoint that receives the `*_upload_id`. Uploads are tracked in the `uploads` table; ones never attached are removed by an hourly cron task after 24 hours. `DELETE /api/v1/upload/{id}/` drops an unfinished upload right away so its size stops counting toward the quota.
 
 ### File Storage
 

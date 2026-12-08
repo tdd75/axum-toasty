@@ -92,3 +92,45 @@ async fn test_unverified_user_has_no_session() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn test_cancel_upload_frees_reserved_space() {
+    let test_app = TestApp::spawn_app().await;
+    let mut context = Context::builder(test_app.begin_transaction().await).build();
+    let (access_token, _) = login_normal_user(&mut context).await;
+    context.commit().await.unwrap();
+    let client = Client::new();
+
+    let presigned: Value = client
+        .post(format!(
+            "http://{}/api/v1/upload/presign/",
+            test_app.base_url
+        ))
+        .bearer_auth(&access_token)
+        .json(&json!({"kind": "avatar", "content_type": "image/webp", "size": 100}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let url = format!(
+        "http://{}/api/v1/upload/{}/",
+        test_app.base_url, presigned["upload_id"]
+    );
+
+    let response = client
+        .delete(&url)
+        .bearer_auth(&access_token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = client
+        .delete(&url)
+        .bearer_auth(&access_token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
