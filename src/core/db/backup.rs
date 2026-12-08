@@ -5,11 +5,19 @@ use tokio::{io::AsyncWriteExt, process::Command};
 
 use crate::util::storage::Storage;
 
-pub const BACKUP_PREFIX: &str = "postgres/";
 pub const BACKUP_KEEP: usize = 14;
 
+/// Each app host keeps its own dumps, so environments sharing a bucket stay apart.
+pub fn prefix(app_url: &str) -> String {
+    let host = reqwest::Url::parse(app_url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_string))
+        .unwrap_or_else(|| "default".to_string());
+    format!("postgres/{host}/")
+}
+
 /// Dumps the database to the backup storage, prunes old dumps, and returns the new key.
-pub async fn backup(database_url: &str, storage: &Storage) -> Result<String> {
+pub async fn backup(database_url: &str, storage: &Storage, prefix: &str) -> Result<String> {
     let output = Command::new("pg_dump")
         .args(["--format=custom", "--no-owner", "--no-privileges"])
         .arg(format!("--dbname={database_url}"))
@@ -25,19 +33,24 @@ pub async fn backup(database_url: &str, storage: &Storage) -> Result<String> {
     }
 
     let key = format!(
-        "{BACKUP_PREFIX}{}.dump",
+        "{prefix}{}.dump",
         chrono::Utc::now().format("%Y%m%d-%H%M%S")
     );
     storage.operator().write(&key, output.stdout).await?;
-    prune(storage, BACKUP_KEEP).await?;
+    prune(storage, prefix, BACKUP_KEEP).await?;
     Ok(key)
 }
 
 /// Replaces the database contents with a dump; `None` picks the newest one.
-pub async fn restore(database_url: &str, storage: &Storage, key: Option<&str>) -> Result<String> {
+pub async fn restore(
+    database_url: &str,
+    storage: &Storage,
+    prefix: &str,
+    key: Option<&str>,
+) -> Result<String> {
     let key = match key {
         Some(key) => key.to_string(),
-        None => list(storage)
+        None => list(storage, prefix)
             .await?
             .into_iter()
             .next()
@@ -76,10 +89,10 @@ pub async fn restore(database_url: &str, storage: &Storage, key: Option<&str>) -
 }
 
 /// Backup keys, newest first.
-pub async fn list(storage: &Storage) -> Result<Vec<String>> {
+pub async fn list(storage: &Storage, prefix: &str) -> Result<Vec<String>> {
     let mut keys: Vec<String> = storage
         .operator()
-        .list(BACKUP_PREFIX)
+        .list(prefix)
         .await?
         .into_iter()
         .map(|entry| entry.path().to_string())
@@ -91,8 +104,8 @@ pub async fn list(storage: &Storage) -> Result<Vec<String>> {
 }
 
 /// Deletes all but the newest `keep` backups.
-pub async fn prune(storage: &Storage, keep: usize) -> Result<()> {
-    for key in list(storage).await?.into_iter().skip(keep) {
+pub async fn prune(storage: &Storage, prefix: &str, keep: usize) -> Result<()> {
+    for key in list(storage, prefix).await?.into_iter().skip(keep) {
         storage.operator().delete(&key).await?;
     }
     Ok(())

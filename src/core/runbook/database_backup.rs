@@ -28,9 +28,13 @@ impl Runbook for BackupDatabase {
         _context: &Context,
         _args: &[String],
     ) -> Result<RunbookExecutionResult, RunbookError> {
-        let key = backup::backup(&setting.database_url, &backup_storage(setting)?)
-            .await
-            .map_err(RunbookError::internal_error)?;
+        let key = backup::backup(
+            &setting.database_url,
+            &backup_storage(setting)?,
+            &backup::prefix(&setting.app_url),
+        )
+        .await
+        .map_err(RunbookError::internal_error)?;
         Ok(RunbookExecutionResult::new(
             "backup-db",
             format!("Backed up to {key}"),
@@ -44,7 +48,7 @@ impl Runbook for RestoreDatabase {
         RunbookMetadata {
             name: "restore-db",
             description: "Replace the database with a backup (the newest unless --key is given)",
-            usage: "runbook run restore-db [--key postgres/20260101-030000.dump]",
+            usage: "runbook run restore-db [--key postgres/example.com/20260101-030000.dump]",
         }
     }
 
@@ -58,6 +62,7 @@ impl Runbook for RestoreDatabase {
         let key = backup::restore(
             &setting.database_url,
             &backup_storage(setting)?,
+            &backup::prefix(&setting.app_url),
             key.as_deref(),
         )
         .await
@@ -85,7 +90,7 @@ impl Runbook for ListBackups {
         _context: &Context,
         _args: &[String],
     ) -> Result<RunbookExecutionResult, RunbookError> {
-        let keys = backup::list(&backup_storage(setting)?)
+        let keys = backup::list(&backup_storage(setting)?, &backup::prefix(&setting.app_url))
             .await
             .map_err(RunbookError::internal_error)?;
         Ok(RunbookExecutionResult::new("list-backups", keys.join("\n")))

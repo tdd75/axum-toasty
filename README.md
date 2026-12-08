@@ -251,13 +251,13 @@ Admins can change some limits at runtime without a deploy. Each one is declared 
 
 ## Database Backups
 
-With `BACKUP_S3_BUCKET` set, the worker dumps Postgres every day at 20:00 UTC (03:00 in Vietnam) with `pg_dump --format=custom` to `postgres/<YYYYMMDD-HHMMSS>.dump` in that bucket and keeps the newest 14. Use a bucket with no public access: the upload bucket is usually served publicly, and a dump holds every account.
+With `BACKUP_S3_BUCKET` set, the worker dumps Postgres every day at 20:00 UTC (03:00 in Vietnam) with `pg_dump --format=custom` to `postgres/<APP_URL host>/<YYYYMMDD-HHMMSS>.dump` in that bucket and keeps the newest 14 per host, so environments can share one bucket. Use a bucket with no public access: the upload bucket is usually served publicly, and a dump holds every account.
 
 ```bash
 make db-backup                                   # back up now
 make db-backups                                  # list dumps, newest first
 make db-restore                                  # restore the newest dump
-make db-restore key=postgres/20260101-200000.dump
+make db-restore key=postgres/example.com/20260101-200000.dump
 make prod-db-backup                              # the same, inside the running production container
 ```
 
