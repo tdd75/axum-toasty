@@ -15,6 +15,8 @@ pub const EXPORT_QUEUE_POLL_SECS: u64 = 3;
 pub const UPLOAD_KIND_EXPORT: &str = "export";
 /// Preview and thumbnail links in file lists; download links use `download.url_expires_minutes`.
 pub const PREVIEW_URL_EXPIRES_SECS: u64 = 3600;
+/// Longest music queue kept for resuming playback.
+pub const PLAYER_QUEUE_MAX: usize = 500;
 pub const THUMBNAIL_SIZE: u32 = 320;
 pub const EXPORT_PART_BYTES: usize = 8 * 1024 * 1024;
 pub const THUMBNAIL_MAX_SOURCE_BYTES: i64 = 50 * 1024 * 1024;

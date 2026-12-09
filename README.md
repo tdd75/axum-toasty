@@ -208,7 +208,7 @@ Each `kind` (`UploadKind` in `src/constant/`) defines its allowed content types 
 
 `/api/v1/file/` is a sample resource built on uploads with `kind: "file"` (any content type, up to 5 GB each, the largest single presigned PUT, and 2 GB per user by default, set by `quota_bytes` in `UploadKind` and overridable per user by admins; send `file_name` when presigning):
 
-- `GET /api/v1/file/`: the current user's files in one folder (`folder_id`, the top level when absent), paginated, with `used_bytes`, `quota_bytes` and `extensions` (the user's file extensions, most common first). `order_by` takes `name`, `size` or `created_at` (prefix `-` for descending); newest first by default. `name` searches every folder by part of the file name, ignoring case (`%` and `_` match literally); `ext` (e.g. `pdf`) does the same by file extension. Each item has a `preview_url` (inline, valid for one hour) for thumbnails and previews.
+- `GET /api/v1/file/`: the current user's files in one folder (`folder_id`, the top level when absent), paginated, with `used_bytes`, `quota_bytes` and `extensions` (the user's file extensions, most common first). `order_by` takes `name`, `size` or `created_at` (prefix `-` for descending); newest first by default. `name` searches every folder by part of the file name, ignoring case (`%` and `_` match literally); `ext` (e.g. `pdf`) does the same by file extension, and `media` (`audio` or `video`) by content type. Each item has a `preview_url` (inline, valid for one hour) for thumbnails and previews.
 - `POST /api/v1/file/conflicts/` with `{"folder_id": 3, "names": ["a.txt", "b.txt"]}`: returns `{"names": [...]}`, the given names that already exist in that folder, so the client can ask before uploading.
 - `POST /api/v1/file/` with `{"upload_id": 12, "folder_id": 3, "on_conflict": "keep_both"}`: saves an uploaded file, in a folder when `folder_id` is set. `on_conflict` decides what happens when the folder already has a file with that name: `replace` deletes the existing ones, `keep_both` renames the new file to `name (1).ext`, `name (2).ext`, ...; without it duplicates are kept as they are. Images and EPUB books (their cover) get a 320px thumbnail from a background task; it appears as `thumbnail_url` once ready. `cargo run --bin runbook -- run generate-thumbnails` creates missing ones for files stored earlier.
 - `GET /api/v1/file/{id}/`: file details plus a `download_url` valid for one hour that downloads under the original name.
@@ -226,6 +226,11 @@ Folders live under `/api/v1/folder/`:
 - `GET /api/v1/folder/{id}/`: the folder with its `path` of ancestors from the top level down.
 - `PATCH /api/v1/folder/{id}/` with `{"name": "..."}`: renames it.
 - `DELETE /api/v1/folder/{id}/`: deletes it with its subfolders and files.
+
+The music player's state lives under `/api/v1/player/`, so playback resumes after a reload and on the user's other devices (volume stays per device):
+
+- `GET /api/v1/player/`: the saved `queue` (files with fresh `preview_url`s, deleted ones dropped), `current` index, `position` in seconds, `shuffle`, `repeat` (`off`, `all` or `one`) and `updated_at` (`null` before the first save).
+- `PUT /api/v1/player/` with `{"queue": [1, 2], "current": 0, "position": 12.5, "shuffle": false, "repeat": "off"}`: saves it (`204`); the latest save wins. Queues hold up to 500 tracks.
 
 Browser uploads need a CORS rule on the bucket that allows `PUT` with the `content-type` header from the frontend origin.
 

@@ -180,6 +180,7 @@ pub async fn search_by_user(
     folder: Option<Option<i32>>,
     name: Option<&str>,
     extension: Option<&str>,
+    content_type_prefix: Option<&str>,
     order_by: &[(UploadOrderByField, SortOrder)],
     page: Option<u64>,
     page_size: Option<u64>,
@@ -199,6 +200,13 @@ pub async fn search_by_user(
         }
         Some(None) => query = query.filter(Upload::fields().folder_id().is_none()),
         None => {}
+    }
+    if let Some(prefix) = content_type_prefix {
+        query = query.filter(
+            Upload::fields()
+                .content_type()
+                .starts_with(prefix.to_string()),
+        );
     }
     let patterns = [
         name.map(|name| format!("%{}%", escape_like(&nfc(name)))),

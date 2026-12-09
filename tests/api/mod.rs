@@ -4,6 +4,7 @@ mod test_file_api;
 mod test_folder_api;
 mod test_health_api;
 mod test_passkey_api;
+mod test_player_api;
 mod test_runbook_api;
 mod test_system_config_api;
 mod test_task_api;

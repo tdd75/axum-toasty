@@ -17,7 +17,7 @@ use crate::{
     model::user::User,
     repository::{
         email_verify_code_repository, folder_repository, passkey_repository,
-        password_reset_repository,
+        password_reset_repository, player_state_repository,
         refresh_token_repository::{self, RefreshTokenSearchParams},
         upload_repository,
         user_repository::{self, UserSearchParams},
@@ -264,7 +264,7 @@ pub fn validate_role(role: &str, locale: &str) -> Result<(), ErrorDTO> {
 }
 
 /// Admins skip email verification; everyone else needs it to store files.
-/// Deletes a user with their sessions, reset codes, uploads and stored files.
+/// Deletes a user with their sessions, reset codes, player state, uploads and stored files.
 pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO> {
     refresh_token_repository::delete_by_user_id(context, user_id)
         .await
@@ -276,6 +276,9 @@ pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     passkey_repository::delete_by_user_id(context, user_id)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    player_state_repository::delete_by_user_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     let uploads = upload_repository::find_by_user(context, user_id)

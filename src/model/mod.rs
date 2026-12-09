@@ -3,6 +3,7 @@ pub mod folder;
 pub mod passkey;
 pub mod passkey_challenge;
 pub mod password_reset_token;
+pub mod player_state;
 pub mod refresh_token;
 pub mod system_config;
 pub mod upload;

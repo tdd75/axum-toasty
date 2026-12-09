@@ -39,3 +39,8 @@ snapshot_name = "0006_snapshot.toml"
 id = 8329144525161497630
 name = "0007_add_system_configs.sql"
 snapshot_name = "0007_snapshot.toml"
+
+[[migrations]]
+id = 6766354845177486790
+name = "0008_add_player_states.sql"
+snapshot_name = "0008_snapshot.toml"

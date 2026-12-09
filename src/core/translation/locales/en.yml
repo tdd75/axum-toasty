@@ -99,6 +99,9 @@ file:
     cancelled: "Export cancelled"
     not_found: "Export not found or already finished"
 
+player:
+  queue_too_long: "The queue can hold at most %{max} tracks"
+  invalid_state: "Invalid player state"
 config:
   not_found: "Unknown config key"
   exists: "This config is already set; update it instead"

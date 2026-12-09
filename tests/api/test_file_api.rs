@@ -303,7 +303,12 @@ async fn insert_files(test_app: &TestApp, files: &[(&str, i64)]) -> Vec<i32> {
                 kind: "file".to_string(),
                 object_key: format!("file/{name}"),
                 name: Some(name.to_string()),
-                content_type: "text/plain".to_string(),
+                content_type: match name.rsplit('.').next() {
+                    Some("mp3") => "audio/mpeg",
+                    Some("mp4") => "video/mp4",
+                    _ => "text/plain",
+                }
+                .to_string(),
                 size: *size,
                 status: "attached".to_string(),
                 ..Default::default()
@@ -400,6 +405,26 @@ async fn test_file_search_by_extension() {
         .await
         .unwrap();
     assert_eq!(list["extensions"], serde_json::json!(["pdf", "txt"]));
+}
+
+#[tokio::test]
+async fn test_file_search_by_media() {
+    let (test_app, token) = setup().await;
+    insert_files(
+        &test_app,
+        &[("song.mp3", 1), ("clip.mp4", 1), ("note.txt", 1)],
+    )
+    .await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?media=audio").await,
+        ["song.mp3"]
+    );
+    assert_eq!(
+        names(&client, &test_app, &token, "?media=video").await,
+        ["clip.mp4"]
+    );
 }
 
 #[tokio::test]
