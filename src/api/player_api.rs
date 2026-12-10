@@ -7,9 +7,11 @@ use crate::{
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
-    dto::player_dto::{PlayerStateDTO, PlayerStateUpdateDTO},
+    dto::player_dto::{PlayerPlayDTO, PlayerStateDTO, PlayerStateUpdateDTO},
     model::user::User,
-    use_case::player::{get_player_state_use_case, update_player_state_use_case},
+    use_case::player::{
+        get_player_state_use_case, play_player_use_case, update_player_state_use_case,
+    },
 };
 
 #[utoipa::path(
@@ -40,4 +42,20 @@ pub async fn update_player_state(
     Json(dto): Json<PlayerStateUpdateDTO>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     update_player_state_use_case::execute(&context, &current_user, dto).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/player/play/",
+    tags = ["Player"],
+    security(("bearer_auth" = [])),
+    request_body(content = PlayerPlayDTO),
+    responses((status = StatusCode::OK, body = PlayerStateDTO)),
+)]
+pub async fn play_player(
+    Extension(current_user): Extension<User>,
+    Extension(context): Extension<Context>,
+    Json(dto): Json<PlayerPlayDTO>,
+) -> Result<ResponseDTO<PlayerStateDTO>, ErrorDTO> {
+    play_player_use_case::execute(&context, &current_user, dto).await
 }

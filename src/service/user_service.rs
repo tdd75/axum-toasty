@@ -278,7 +278,11 @@ pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO
     passkey_repository::delete_by_user_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
+    crate::service::playlist_service::delete_by_user(context, user_id).await?;
     player_state_repository::delete_by_user_id(context, user_id)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    crate::service::drive_service::disconnect(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     let uploads = upload_repository::find_by_user(context, user_id)

@@ -87,6 +87,16 @@ upload:
 
 file:
   not_found: "Không tìm thấy tệp"
+  cover:
+    source_required: "Hãy chọn một ảnh làm ảnh bìa"
+    not_image: "Tệp này không phải ảnh dùng được làm ảnh bìa"
+    find:
+      empty: "Hãy chọn ít nhất một bài"
+      started: "Đang tìm ảnh bìa…"
+      progress: "Đang tìm ảnh bìa… %{done}/%{total}"
+      done: "Xong: đã thêm %{updated} ảnh bìa, %{not_found} không tìm thấy, %{failed} lỗi"
+      failed: "Không tìm được ảnh bìa. Vui lòng thử lại."
+      cancelled: "Đã huỷ, đã thêm %{updated} ảnh bìa"
   name_invalid: "Tên không được để trống, dài quá 255 ký tự hoặc chứa / hay \\"
   export:
     empty: "Chọn ít nhất một tệp"
@@ -99,6 +109,24 @@ file:
     cancelled: "Đã huỷ xuất tệp"
     not_found: "Không tìm thấy lượt xuất hoặc nó đã xong"
 
+drive:
+  unavailable: "Máy chủ chưa cấu hình Google Drive"
+  not_connected: "Hãy kết nối Google Drive trước"
+  connect_failed: "Không kết nối được Google Drive. Vui lòng thử lại."
+  reconnect: "Quyền truy cập Google Drive đã bị gỡ. Hãy kết nối lại để tiếp tục chuyển tệp."
+  transfer:
+    started: "Đang bắt đầu chuyển tệp…"
+    progress: "Đang chuyển… đã chép %{copied} tệp"
+    done: "Xong: đã chép %{copied}, %{existing} đã có sẵn, %{skipped} bỏ qua"
+    folder_missing: "Thư mục nguồn hoặc đích không còn tồn tại"
+    failed: "Chuyển tệp thất bại. Vui lòng thử lại."
+    cancelled: "Đã huỷ, đã chép %{copied} tệp"
+playlist:
+  liked: "Bài hát đã thích"
+  not_found: "Không tìm thấy playlist"
+  name_invalid: "Tên playlist phải dài từ 1 đến %{max} ký tự"
+  liked_locked: "Không thể đổi tên hay xóa playlist bài hát đã thích"
+  too_many: "Mỗi lần chỉ thêm được tối đa %{max} bài"
 player:
   queue_too_long: "Danh sách phát chỉ giữ tối đa %{max} bài"
   invalid_state: "Trạng thái trình phát không hợp lệ"
@@ -119,6 +147,8 @@ folder:
 
 task:
   queue_unavailable: "Tác vụ nền không khả dụng"
+  interrupted: "Đã dừng vì máy chủ khởi động lại. Hãy chạy lại để làm tiếp."
+  not_running: "Tác vụ này không còn chạy"
 passkey:
   invalid: "Không xác minh được passkey này. Hãy thử lại hoặc đăng nhập cách khác."
   expired: "Yêu cầu passkey đã hết hạn. Hãy thử lại."

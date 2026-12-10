@@ -306,6 +306,8 @@ async fn insert_files(test_app: &TestApp, files: &[(&str, i64)]) -> Vec<i32> {
                 content_type: match name.rsplit('.').next() {
                     Some("mp3") => "audio/mpeg",
                     Some("mp4") => "video/mp4",
+                    Some("png") => "image/png",
+                    Some("pdf") => "application/pdf",
                     _ => "text/plain",
                 }
                 .to_string(),
@@ -425,6 +427,100 @@ async fn test_file_search_by_media() {
         names(&client, &test_app, &token, "?media=video").await,
         ["clip.mp4"]
     );
+}
+
+#[tokio::test]
+async fn test_file_search_images_and_documents() {
+    let (test_app, token) = setup().await;
+    insert_files(
+        &test_app,
+        &[
+            ("photo.png", 1),
+            ("report.pdf", 1),
+            ("note.txt", 1),
+            ("song.mp3", 1),
+        ],
+    )
+    .await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?media=image").await,
+        ["photo.png"]
+    );
+    let mut documents = names(&client, &test_app, &token, "?media=document").await;
+    documents.sort();
+    assert_eq!(documents, ["note.txt", "report.pdf"]);
+}
+
+fn png() -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(4, 4)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+#[tokio::test]
+async fn test_file_cover_from_library_and_device() {
+    let (test_app, token) = setup().await;
+    let client = Client::new();
+    let storage = test_app.storage.clone().unwrap();
+    let ids = insert_files(&test_app, &[("song.mp3", 1), ("photo.png", 1)]).await;
+    storage
+        .write("file/photo.png", png(), "image/png")
+        .await
+        .unwrap();
+    let cover_url = url(&test_app, &format!("/file/{}/cover/", ids[0]));
+
+    let response = client
+        .put(&cover_url)
+        .bearer_auth(&token)
+        .json(&json!({"file_id": ids[1]}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let song: Value = response.json().await.unwrap();
+    let first_cover = song["thumbnail_url"].as_str().unwrap().to_string();
+
+    let presigned: Value = client
+        .post(url(&test_app, "/upload/presign/"))
+        .bearer_auth(&token)
+        .json(&json!({"kind": "cover", "content_type": "image/png", "size": png().len(), "file_name": "cover.png"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let key = storage
+        .key_of(presigned["upload_url"].as_str().unwrap())
+        .unwrap();
+    storage.write(&key, png(), "image/png").await.unwrap();
+
+    let song: Value = client
+        .put(&cover_url)
+        .bearer_auth(&token)
+        .json(&json!({"upload_id": presigned["upload_id"]}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_ne!(song["thumbnail_url"].as_str().unwrap(), first_cover);
+    // The uploaded picture only feeds the cover and is not kept.
+    assert!(storage.stat(&key).await.unwrap().is_none());
+
+    let response = client
+        .put(&cover_url)
+        .bearer_auth(&token)
+        .json(&json!({"file_id": ids[0]}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -570,4 +666,31 @@ async fn test_file_name_conflicts() {
         .await
         .unwrap();
     assert_eq!(old.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn test_find_file_cover_needs_songs_and_a_task_queue() {
+    let (test_app, token) = setup().await;
+    let client = Client::new();
+
+    let empty = client
+        .post(url(&test_app, "/file/cover/find/"))
+        .bearer_auth(&token)
+        .json(&json!({"scope": "selected"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(empty.status(), StatusCode::BAD_REQUEST);
+
+    let missing = client
+        .post(url(&test_app, "/file/cover/find/"))
+        .bearer_auth(&token)
+        .json(&json!({"scope": "missing"}))
+        .send()
+        .await
+        .unwrap();
+    assert!(
+        missing.status() == StatusCode::ACCEPTED
+            || missing.status() == StatusCode::SERVICE_UNAVAILABLE
+    );
 }

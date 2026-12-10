@@ -123,3 +123,54 @@ async fn test_player_state_rejects_out_of_range_track() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn test_player_play_builds_queue_from_whole_library() {
+    let (test_app, token) = setup().await;
+    let client = Client::new();
+    let url = format!("http://{}/api/v1/player/play/", test_app.base_url);
+    let names_in: Vec<String> = (0..60).map(|i| format!("song{i:02}.mp3")).collect();
+    let refs: Vec<&str> = names_in.iter().map(String::as_str).collect();
+    let ids = insert_tracks(&test_app, &refs).await;
+
+    let state: Value = client
+        .post(&url)
+        .bearer_auth(&token)
+        .json(&json!({"media": "audio", "file_id": ids[42], "shuffle": true, "repeat": "all"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let mut played = names(&state);
+    assert_eq!(state["current"], 0);
+    assert_eq!(played[0], "song42.mp3");
+    played.sort();
+    assert_eq!(played, refs);
+
+    // Another device picks up the same queue and play settings.
+    let saved = get_state(
+        &client,
+        &format!("http://{}/api/v1/player/", test_app.base_url),
+        &token,
+    )
+    .await;
+    assert_eq!(saved["queue"], state["queue"]);
+    assert_eq!(saved["shuffle"], true);
+    assert_eq!(saved["repeat"], "all");
+
+    let state: Value = client
+        .post(&url)
+        .bearer_auth(&token)
+        .json(&json!({"media": "audio", "name": "song1", "file_id": ids[12], "shuffle": false, "repeat": "off"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(names(&state).len(), 10);
+    assert_eq!(state["current"], 2);
+    assert_eq!(state["shuffle"], false);
+}

@@ -117,3 +117,56 @@ where
         .map(|value| value.and_then(|json| serde_json::from_str(&json).ok()))
         .collect())
 }
+
+const TASK_CANCEL_KEY_PREFIX: &str = "task:cancel:";
+
+/// Asks a running task to stop; it checks between steps.
+pub async fn request_task_cancel(redis_url: &str, task_id: &str) -> Result<()> {
+    let mut cache = TaskStatusCache::new(redis_url).await?;
+    let _: () = redis::cmd("SETEX")
+        .arg(format!("{TASK_CANCEL_KEY_PREFIX}{task_id}"))
+        .arg(TASK_STATUS_TTL)
+        .arg(1)
+        .query_async(&mut cache.connection)
+        .await
+        .context("Failed to request task cancel in Redis")?;
+    Ok(())
+}
+
+pub async fn is_task_cancel_requested(redis_url: &str, task_id: &str) -> Result<bool> {
+    let mut cache = TaskStatusCache::new(redis_url).await?;
+    let exists: bool = redis::cmd("EXISTS")
+        .arg(format!("{TASK_CANCEL_KEY_PREFIX}{task_id}"))
+        .query_async(&mut cache.connection)
+        .await
+        .context("Failed to read task cancel from Redis")?;
+    Ok(exists)
+}
+
+const TASK_ALIVE_KEY_PREFIX: &str = "task:alive:";
+/// A running task refreshes this well within the TTL; once it lapses the task's process is gone.
+pub const TASK_ALIVE_TTL_SECS: u64 = 30;
+/// How long a queued task may wait for a worker before it counts as lost.
+pub const TASK_QUEUED_TTL_SECS: u64 = 120;
+
+pub async fn mark_task_alive(redis_url: &str, task_id: &str, ttl_secs: u64) -> Result<()> {
+    let mut cache = TaskStatusCache::new(redis_url).await?;
+    let _: () = redis::cmd("SETEX")
+        .arg(format!("{TASK_ALIVE_KEY_PREFIX}{task_id}"))
+        .arg(ttl_secs)
+        .arg(1)
+        .query_async(&mut cache.connection)
+        .await
+        .context("Failed to mark task alive in Redis")?;
+    Ok(())
+}
+
+pub async fn is_task_alive(redis_url: &str, task_id: &str) -> Result<bool> {
+    let mut cache = TaskStatusCache::new(redis_url).await?;
+    let exists: bool = redis::cmd("EXISTS")
+        .arg(format!("{TASK_ALIVE_KEY_PREFIX}{task_id}"))
+        .query_async(&mut cache.connection)
+        .await
+        .context("Failed to read task heartbeat from Redis")?;
+    Ok(exists)
+}

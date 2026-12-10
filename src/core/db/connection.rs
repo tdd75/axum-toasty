@@ -14,7 +14,10 @@ pub async fn get_db(setting: &Setting) -> eyre::Result<Db> {
             crate::model::upload::Upload,
             crate::model::folder::Folder,
             crate::model::system_config::SystemConfig,
-            crate::model::player_state::PlayerState
+            crate::model::player_state::PlayerState,
+            crate::model::playlist::Playlist,
+            crate::model::playlist_item::PlaylistItem,
+            crate::model::drive_account::DriveAccount
         ))
         .max_pool_size(32)
         .pool_max_connection_idle_time(Some(Duration::from_secs(60)))

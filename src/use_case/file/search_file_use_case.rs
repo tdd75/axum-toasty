@@ -29,8 +29,8 @@ pub async fn execute(
         .as_deref()
         .map(|ext| ext.trim().trim_start_matches('.'))
         .filter(|ext| !ext.is_empty());
-    let content_type_prefix = dto.media.map(|media| media.content_type_prefix());
-    let everywhere = name.is_some() || extension.is_some() || content_type_prefix.is_some();
+    let content_type_prefixes = dto.media.map(|media| media.content_type_prefixes());
+    let everywhere = name.is_some() || extension.is_some() || content_type_prefixes.is_some();
     if !everywhere {
         folder_service::ensure_target(context, dto.folder_id).await?;
     }
@@ -41,7 +41,7 @@ pub async fn execute(
         (!everywhere).then_some(dto.folder_id),
         name,
         extension,
-        content_type_prefix,
+        content_type_prefixes,
         &parse_file_order_by(dto.order_by.as_deref()),
         dto.page,
         dto.page_size,

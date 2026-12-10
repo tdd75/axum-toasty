@@ -44,3 +44,23 @@ snapshot_name = "0007_snapshot.toml"
 id = 6766354845177486790
 name = "0008_add_player_states.sql"
 snapshot_name = "0008_snapshot.toml"
+
+[[migrations]]
+id = 1268076454570794367
+name = "0009_add_drive_sync.sql"
+snapshot_name = "0009_snapshot.toml"
+
+[[migrations]]
+id = 327655670523636601
+name = "0010_drop_drive_sync_all.sql"
+snapshot_name = "0010_snapshot.toml"
+
+[[migrations]]
+id = 4673618857275696279
+name = "0011_add_playlists.sql"
+snapshot_name = "0011_snapshot.toml"
+
+[[migrations]]
+id = 9075179926057685367
+name = "0012_drop_drive_sync.sql"
+snapshot_name = "0012_snapshot.toml"

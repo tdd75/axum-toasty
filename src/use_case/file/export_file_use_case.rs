@@ -1,3 +1,4 @@
+use crate::{config::setting::Setting, core::r#async::progress::mark_task_queued};
 use axum::http::StatusCode;
 use chrono::Utc;
 use rust_i18n::t;
@@ -105,6 +106,7 @@ pub async fn execute(
     )
     .await
     .map_err(ErrorDTO::map_internal_error)?;
+    mark_task_queued(&Setting::new().redis_url, &task_id).await;
     publish_task(
         producer.as_ref().as_ref(),
         TaskType::ExportFiles {

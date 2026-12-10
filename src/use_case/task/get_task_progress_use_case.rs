@@ -5,13 +5,14 @@ use futures::stream::StreamExt;
 use tokio::sync::mpsc;
 
 use crate::config::setting::Setting;
+use crate::core::r#async::progress::{settle_interrupted, uncached_status};
 use crate::core::broadcast::websocket::{
     BroadcastMessage, register_task_websocket, unregister_task_websocket,
 };
 use crate::core::caching::get_cached_task_status;
 use crate::model::user::User;
 
-pub async fn execute(socket: WebSocket, task_id: String, current_user: User) {
+pub async fn execute(socket: WebSocket, task_id: String, current_user: User, locale: String) {
     let (mut sender, mut receiver) = socket.split();
     let (tx, mut rx) = mpsc::unbounded_channel();
 
@@ -26,8 +27,16 @@ pub async fn execute(socket: WebSocket, task_id: String, current_user: User) {
 
     // Try to retrieve cached task status from Redis
     let setting = Setting::new();
-    match get_cached_task_status::<BroadcastMessage>(&setting.redis_url, &task_id).await {
+    let cached =
+        match get_cached_task_status::<BroadcastMessage>(&setting.redis_url, &task_id).await {
+            Ok(None) => {
+                Ok(uncached_status(&setting.redis_url, &task_id, current_user.id, &locale).await)
+            }
+            other => other,
+        };
+    match cached {
         Ok(Some(cached_msg)) => {
+            let cached_msg = settle_interrupted(&setting.redis_url, cached_msg, &locale).await;
             if let Ok(json_str) = serde_json::to_string(&cached_msg)
                 && sender.send(Message::Text(json_str.into())).await.is_ok()
             {

@@ -1,10 +1,12 @@
 pub mod admin_dto;
 pub mod auth_dto;
+pub mod drive_dto;
 pub mod file_dto;
 pub mod folder_dto;
 pub mod health_dto;
 pub mod passkey_dto;
 pub mod player_dto;
+pub mod playlist_dto;
 pub mod system_config_dto;
 pub mod task_dto;
 pub mod upload_dto;

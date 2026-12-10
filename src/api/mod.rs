@@ -1,10 +1,12 @@
 pub mod admin_api;
 pub mod auth_api;
+pub mod drive_api;
 pub mod file_api;
 pub mod folder_api;
 pub mod health_api;
 pub mod passkey_api;
 pub mod player_api;
+pub mod playlist_api;
 pub mod runbook_api;
 pub mod system_config_api;
 pub mod task_api;

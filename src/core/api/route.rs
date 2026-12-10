@@ -7,8 +7,8 @@ use utoipa_swagger_ui::{Config, SwaggerUi};
 
 use crate::{
     api::{
-        admin_api, auth_api, file_api, folder_api, health_api, passkey_api, player_api,
-        system_config_api, task_api, upload_api, user_api,
+        admin_api, auth_api, drive_api, file_api, folder_api, health_api, passkey_api, player_api,
+        playlist_api, system_config_api, task_api, upload_api, user_api,
     },
     config::app::AppState,
     core::layer::{
@@ -65,6 +65,7 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
         )
         .route("/api/v1/auth/passkey/", post(passkey_api::passkey_login))
         .route("/api/v1/auth/google/", get(auth_api::google_login))
+        .route("/api/v1/drive/callback/", get(drive_api::drive_callback))
         .route(
             "/api/v1/auth/google/callback/",
             get(auth_api::google_callback),
@@ -152,13 +153,47 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
             "/api/v1/file/{id}/share/",
             post(file_api::share_file).delete(file_api::unshare_file),
         )
+        .route("/api/v1/file/{id}/cover/", put(file_api::update_file_cover))
+        .route("/api/v1/file/cover/find/", post(file_api::find_file_cover))
         .route(
             "/api/v1/player/",
             get(player_api::get_player_state).put(player_api::update_player_state),
         )
+        .route("/api/v1/player/play/", post(player_api::play_player))
+        .route(
+            "/api/v1/playlist/",
+            get(playlist_api::search_playlist).post(playlist_api::create_playlist),
+        )
+        .route(
+            "/api/v1/playlist/{id}/",
+            get(playlist_api::get_playlist)
+                .put(playlist_api::update_playlist)
+                .delete(playlist_api::delete_playlist),
+        )
+        .route(
+            "/api/v1/playlist/{id}/track/",
+            get(playlist_api::search_playlist_track).post(playlist_api::add_playlist_track),
+        )
+        .route(
+            "/api/v1/playlist/{id}/track/{file_id}/",
+            delete(playlist_api::remove_playlist_track),
+        )
+        .route("/api/v1/like/", get(playlist_api::search_like))
+        .route(
+            "/api/v1/like/{file_id}/",
+            put(playlist_api::like_file).delete(playlist_api::unlike_file),
+        )
+        .route(
+            "/api/v1/drive/",
+            get(drive_api::get_drive).delete(drive_api::delete_drive),
+        )
+        .route("/api/v1/drive/item/", get(drive_api::search_drive_item))
+        .route("/api/v1/drive/connect/", get(drive_api::connect_drive))
+        .route("/api/v1/drive/transfer/", post(drive_api::transfer_drive))
         .route("/api/v1/upload/presign/", post(upload_api::presign_upload))
         .route("/api/v1/upload/{id}/", delete(upload_api::cancel_upload))
         .route("/api/v1/task/", get(task_api::search_task_progress))
+        .route("/api/v1/task/{task_id}/", delete(task_api::cancel_task))
         .route("/api/v1/admin/stats/", get(admin_api::get_stats))
         .route(
             "/api/v1/admin/config/",

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::dto::file_dto::FileDTO;
+use crate::dto::file_dto::{FileDTO, MediaKind};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -53,4 +53,21 @@ pub struct PlayerStateUpdateDTO {
     pub position: f64,
     pub shuffle: bool,
     pub repeat: RepeatMode,
+}
+
+/// Starts playing the user's whole library, the part matching `name`, or a playlist.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct PlayerPlayDTO {
+    pub media: MediaKind,
+    /// Case-insensitive part of the file name, as in the file search.
+    pub name: Option<String>,
+    /// Plays this playlist instead of the library; `media` and `name` are then ignored.
+    pub playlist_id: Option<i32>,
+    /// Track to play first; the first in order, or a random one when shuffling, when absent.
+    pub file_id: Option<i32>,
+    pub shuffle: bool,
+    pub repeat: RepeatMode,
+    /// Seconds into `file_id`, to keep a playing track going while the queue changes.
+    #[serde(default)]
+    pub position: f64,
 }

@@ -144,6 +144,24 @@ pub async fn update_folder(
     Ok(upload)
 }
 
+/// Points an upload at new content after it changed elsewhere.
+pub async fn update_content(
+    context: &Context,
+    mut upload: Upload,
+    content_type: String,
+    size: i64,
+) -> Result<Upload> {
+    let mut txn = context.txn();
+    upload
+        .update()
+        .content_type(content_type)
+        .size(size)
+        .thumbnail_key(None)
+        .exec(&mut txn)
+        .await?;
+    Ok(upload)
+}
+
 pub async fn update_status(context: &Context, mut upload: Upload, status: &str) -> Result<Upload> {
     let mut txn = context.txn();
     upload.update().status(status).exec(&mut txn).await?;
@@ -180,7 +198,7 @@ pub async fn search_by_user(
     folder: Option<Option<i32>>,
     name: Option<&str>,
     extension: Option<&str>,
-    content_type_prefix: Option<&str>,
+    content_type_prefixes: Option<&[&str]>,
     order_by: &[(UploadOrderByField, SortOrder)],
     page: Option<u64>,
     page_size: Option<u64>,
@@ -201,12 +219,18 @@ pub async fn search_by_user(
         Some(None) => query = query.filter(Upload::fields().folder_id().is_none()),
         None => {}
     }
-    if let Some(prefix) = content_type_prefix {
-        query = query.filter(
-            Upload::fields()
-                .content_type()
-                .starts_with(prefix.to_string()),
-        );
+    if let Some(prefixes) = content_type_prefixes {
+        let matches = prefixes
+            .iter()
+            .map(|prefix| {
+                Upload::fields()
+                    .content_type()
+                    .starts_with(prefix.to_string())
+            })
+            .reduce(|any, next| any.or(next));
+        if let Some(matches) = matches {
+            query = query.filter(matches);
+        }
     }
     let patterns = [
         name.map(|name| format!("%{}%", escape_like(&nfc(name)))),

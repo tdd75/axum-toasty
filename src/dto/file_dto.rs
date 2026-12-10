@@ -17,7 +17,7 @@ pub struct FileSearchParamsDTO {
     pub name: Option<String>,
     /// File extension such as `pdf`, matched case-insensitively across every folder.
     pub ext: Option<String>,
-    /// Only audio or only video files, across every folder.
+    /// Only audio, video, image or document files, across every folder.
     pub media: Option<MediaKind>,
 }
 
@@ -26,15 +26,60 @@ pub struct FileSearchParamsDTO {
 pub enum MediaKind {
     Audio,
     Video,
+    Image,
+    Document,
 }
 
 impl MediaKind {
-    pub fn content_type_prefix(self) -> &'static str {
+    pub fn content_type_prefixes(self) -> &'static [&'static str] {
         match self {
-            Self::Audio => "audio/",
-            Self::Video => "video/",
+            Self::Audio => &["audio/"],
+            Self::Video => &["video/"],
+            Self::Image => &["image/"],
+            Self::Document => &[
+                "application/pdf",
+                "application/epub+zip",
+                "application/rtf",
+                "application/msword",
+                "application/vnd.ms-",
+                "application/vnd.openxmlformats-officedocument.",
+                "application/vnd.oasis.opendocument.",
+                "text/",
+            ],
         }
     }
+}
+
+/// Exactly one of the two: a picture uploaded with `kind: "cover"`, or an image already in the library.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct FileCoverDTO {
+    pub upload_id: Option<i32>,
+    pub file_id: Option<i32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CoverScope {
+    /// Every song.
+    All,
+    /// Songs without a cover yet.
+    Missing,
+    /// Only the songs in `file_ids`.
+    Selected,
+}
+
+/// Finds covers for songs from their embedded artwork or, failing that, an online search by title and artist.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct FileCoverFindDTO {
+    pub scope: CoverScope,
+    #[serde(default)]
+    pub file_ids: Vec<i32>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FileCoverFindTaskDTO {
+    /// Subscribe to `/ws/v1/task/{task_id}/` for progress.
+    pub task_id: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]

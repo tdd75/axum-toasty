@@ -1,9 +1,12 @@
+pub mod drive_account_repository;
 pub mod email_verify_code_repository;
 pub mod folder_repository;
 pub mod passkey_challenge_repository;
 pub mod passkey_repository;
 pub mod password_reset_repository;
 pub mod player_state_repository;
+pub mod playlist_item_repository;
+pub mod playlist_repository;
 pub mod refresh_token_repository;
 pub mod system_config_repository;
 pub mod upload_repository;

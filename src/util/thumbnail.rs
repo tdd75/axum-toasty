@@ -3,7 +3,7 @@ use std::io::{Cursor, Read};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use zip::ZipArchive;
 
-use crate::constant::THUMBNAIL_SIZE;
+use crate::constant::{COVER_SIZE, THUMBNAIL_SIZE};
 
 pub struct Thumbnail {
     pub bytes: Vec<u8>,
@@ -23,11 +23,11 @@ pub fn render(
     bytes: &[u8],
 ) -> eyre::Result<Option<Thumbnail>> {
     if content_type.starts_with("image/") {
-        return render_image(bytes).map(Some);
+        return render_image(bytes, THUMBNAIL_SIZE).map(Some);
     }
     if is_epub(content_type, file_name) {
         return match epub_cover(bytes)? {
-            Some(cover) => render_image(&cover).map(Some),
+            Some(cover) => render_image(&cover, THUMBNAIL_SIZE).map(Some),
             None => Ok(None),
         };
     }
@@ -39,14 +39,19 @@ fn is_epub(content_type: &str, file_name: Option<&str>) -> bool {
         || file_name.is_some_and(|name| name.to_lowercase().ends_with(".epub"))
 }
 
-fn render_image(bytes: &[u8]) -> eyre::Result<Thumbnail> {
+/// A larger render of a picture, for track covers shown full width.
+pub fn render_cover(bytes: &[u8]) -> eyre::Result<Thumbnail> {
+    render_image(bytes, COVER_SIZE)
+}
+
+fn render_image(bytes: &[u8], size: u32) -> eyre::Result<Thumbnail> {
     let mut decoder = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()?
         .into_decoder()?;
     let orientation = decoder.orientation()?;
     let mut image = DynamicImage::from_decoder(decoder)?;
     image.apply_orientation(orientation);
-    let image = image.thumbnail(THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+    let image = image.thumbnail(size, size);
 
     // Keep transparency as PNG, everything else as JPEG.
     let (image, format, extension, content_type) = if image.color().has_alpha() {

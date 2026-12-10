@@ -17,7 +17,15 @@ pub const UPLOAD_KIND_EXPORT: &str = "export";
 pub const PREVIEW_URL_EXPIRES_SECS: u64 = 3600;
 /// Longest music queue kept for resuming playback.
 pub const PLAYER_QUEUE_MAX: usize = 500;
+pub const PLAYLIST_KIND_LIKED: &str = "liked";
+pub const PLAYLIST_KIND_CUSTOM: &str = "custom";
+pub const PLAYLIST_KIND_SHELF: &str = "shelf";
+pub const SHELF_RECENT_MAX: usize = 6;
+pub const PLAYLIST_NAME_MAX_CHARS: usize = 100;
+/// Most tracks added to a playlist in one request.
+pub const PLAYLIST_ADD_MAX: usize = 500;
 pub const THUMBNAIL_SIZE: u32 = 320;
+pub const COVER_SIZE: u32 = 640;
 pub const EXPORT_PART_BYTES: usize = 8 * 1024 * 1024;
 pub const THUMBNAIL_MAX_SOURCE_BYTES: i64 = 50 * 1024 * 1024;
 pub const EMAIL_VERIFY_EXPIRES_HOURS: i64 = 24;
@@ -92,6 +100,8 @@ const IMAGE_TYPES: &[(&str, &str)] = &[
 #[strum(serialize_all = "snake_case")]
 pub enum UploadKind {
     Avatar,
+    /// A picture turned into a track's cover, then dropped.
+    Cover,
     File,
 }
 
@@ -109,6 +119,11 @@ impl UploadKind {
             UploadKind::Avatar => UploadRule {
                 content_types: Some(IMAGE_TYPES),
                 max_bytes: 5 * 1024 * 1024,
+                quota_bytes: None,
+            },
+            UploadKind::Cover => UploadRule {
+                content_types: Some(IMAGE_TYPES),
+                max_bytes: 10 * 1024 * 1024,
                 quota_bytes: None,
             },
             UploadKind::File => UploadRule {

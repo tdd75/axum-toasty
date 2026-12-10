@@ -3,8 +3,12 @@ mod task_api_tests {
     use crate::setup::{WEBSOCKET_TEST_LOCK, app::TestApp, fixture::login_normal_user};
     use axum_toasty::{
         config::setting::Setting,
+        core::r#async::{
+            messaging::MessageProducer,
+            progress::{ProgressReporter, mark_task_queued},
+        },
         core::broadcast::websocket::{BroadcastMessage, broadcast_to_task},
-        core::caching::cache_task_status,
+        core::caching::{cache_task_status, mark_task_alive},
         core::context::Context,
         repository::user_repository,
     };
@@ -38,6 +42,7 @@ mod task_api_tests {
         let test_app = TestApp::spawn_app().await;
         let access_token = login_and_get_access_token(&test_app).await;
         let task_id = format!("progress-task-{}", Uuid::new_v4());
+        mark_task_queued(&Setting::new().redis_url, &task_id).await;
         let ws_url = task_ws_url(&test_app, &task_id, &access_token);
 
         let (ws_stream, _) = connect_async(&ws_url).await.expect("Failed to connect");
@@ -88,6 +93,7 @@ mod task_api_tests {
         let test_app = TestApp::spawn_app().await;
         let access_token = login_and_get_access_token(&test_app).await;
         let task_id = format!("binary-task-{}", Uuid::new_v4());
+        mark_task_queued(&Setting::new().redis_url, &task_id).await;
         let ws_url = task_ws_url(&test_app, &task_id, &access_token);
 
         let (first_stream, _) = connect_async(&ws_url).await.expect("Failed to connect");
@@ -134,6 +140,30 @@ mod task_api_tests {
         assert_eq!(payload.data["status"], "ready");
 
         second_write.send(Message::Close(None)).await.ok();
+    }
+
+    #[tokio::test]
+    async fn test_progress_updates_websocket_reports_a_lost_task_as_failed() {
+        let _guard = WEBSOCKET_TEST_LOCK.lock().await;
+        let test_app = TestApp::spawn_app().await;
+        let access_token = login_and_get_access_token(&test_app).await;
+        // Without Redis nothing can be known about the task, so nothing is sent.
+        let redis_url = Setting::new().redis_url;
+        if mark_task_alive(&redis_url, "redis-probe", 1).await.is_err() {
+            return;
+        }
+        let task_id = format!("lost-task-{}", Uuid::new_v4());
+        let ws_url = task_ws_url(&test_app, &task_id, &access_token);
+
+        let (mut ws_stream, _) = connect_async(&ws_url).await.expect("Failed to connect");
+        let message = tokio::time::timeout(Duration::from_secs(5), ws_stream.next())
+            .await
+            .expect("A lost task should be reported right away")
+            .unwrap()
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
+        assert_eq!(body["data"]["task_id"], task_id.as_str());
+        assert_eq!(body["data"]["status"], "failed");
     }
 
     #[tokio::test]
@@ -211,6 +241,124 @@ mod task_api_tests {
             assert_eq!(items[0]["task_id"], own.as_str());
         } else {
             assert!(items.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn test_search_task_progress_fails_tasks_whose_process_died() {
+        let test_app = TestApp::spawn_app().await;
+        let access_token = login_and_get_access_token(&test_app).await;
+        let context = Context::builder(test_app.begin_transaction().await).build();
+        let user = user_repository::find_by_email(&context, "user@example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        context.commit().await.unwrap();
+        let dead = format!("dead-task-{}", Uuid::new_v4());
+        let alive = format!("alive-task-{}", Uuid::new_v4());
+        let redis_url = Setting::new().redis_url;
+        let mut cached = mark_task_alive(&redis_url, &alive, 30).await.is_ok();
+        for task_id in [&dead, &alive] {
+            let message = BroadcastMessage {
+                event_type: "task_progress".to_string(),
+                data: json!({
+                    "task_id": task_id,
+                    "user_id": user.id,
+                    "percent": 40,
+                    "status": "running",
+                    "message": "working",
+                    "result": null
+                }),
+            };
+            cached &= cache_task_status(&redis_url, task_id, &message)
+                .await
+                .is_ok();
+        }
+        // Without Redis nothing is cached, which the other search test already covers.
+        if !cached {
+            return;
+        }
+
+        let body: serde_json::Value = reqwest::Client::new()
+            .get(format!(
+                "http://{}/api/v1/task/?ids={dead},{alive}",
+                test_app.base_url
+            ))
+            .bearer_auth(&access_token)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let status = |id: &str| {
+            body["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["task_id"] == id)
+                .map(|item| item["status"].clone())
+        };
+        assert_eq!(status(&dead), Some(json!("failed")));
+        assert_eq!(status(&alive), Some(json!("running")));
+    }
+
+    #[tokio::test]
+    async fn test_cancel_task_flags_a_running_task() {
+        let test_app = TestApp::spawn_app().await;
+        let access_token = login_and_get_access_token(&test_app).await;
+        let context = Context::builder(test_app.begin_transaction().await).build();
+        let user = user_repository::find_by_email(&context, "user@example.com")
+            .await
+            .unwrap()
+            .unwrap();
+        context.commit().await.unwrap();
+        let task_id = format!("cancel-task-{}", Uuid::new_v4());
+        let redis_url = Setting::new().redis_url;
+        let message = BroadcastMessage {
+            event_type: "task_progress".to_string(),
+            data: json!({
+                "task_id": task_id,
+                "user_id": user.id,
+                "percent": 10,
+                "status": "running",
+                "message": "working",
+                "result": null
+            }),
+        };
+        let cached = cache_task_status(&redis_url, &task_id, &message)
+            .await
+            .is_ok();
+
+        let response = reqwest::Client::new()
+            .delete(format!(
+                "http://{}/api/v1/task/{task_id}/",
+                test_app.base_url
+            ))
+            .bearer_auth(&access_token)
+            .send()
+            .await
+            .unwrap();
+        if cached {
+            assert_eq!(response.status(), reqwest::StatusCode::NO_CONTENT);
+            let producer = NoopProducer;
+            let reporter = ProgressReporter::new(&producer, Some(redis_url), task_id, user.id);
+            assert!(reporter.ensure_running().await.is_err());
+        } else {
+            assert_eq!(response.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+        }
+    }
+
+    struct NoopProducer;
+
+    #[async_trait::async_trait]
+    impl MessageProducer for NoopProducer {
+        async fn publish_event_json(
+            &self,
+            _json: &str,
+            _destination: Option<&str>,
+        ) -> eyre::Result<()> {
+            Ok(())
         }
     }
 }

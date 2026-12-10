@@ -49,7 +49,7 @@ pub fn validate(
         None => extension_of(file_name.unwrap_or_default()),
     };
 
-    if size > rule.max_bytes || (size == 0 && kind == UploadKind::Avatar) {
+    if size > rule.max_bytes || (size == 0 && kind != UploadKind::File) {
         return Err(ErrorDTO::new(
             StatusCode::BAD_REQUEST,
             t!(

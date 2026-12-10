@@ -7,7 +7,14 @@ use tracing::{error, info};
 
 use crate::{
     core::r#async::messaging::{MessageProducer, TaskHandler},
-    task::{auth_task, backup_task, file_task, upload_task, user_task},
+    dto::{drive_dto::DriveDirection, file_dto::CoverScope},
+    service::drive_service,
+    task::{
+        auth_task, backup_task, cover_task,
+        drive_task::{self, DriveTransfer},
+        file_task, upload_task, user_task,
+    },
+    util::{cover_search::CoverSearch, google_drive::DriveEndpoints},
     util::{mailer::Mailer, storage::Storage},
 };
 
@@ -44,6 +51,25 @@ pub enum TaskType {
 
     /// Store a small preview of an uploaded image
     GenerateThumbnail { upload_id: i32 },
+
+    /// Copy a folder between the app and Google Drive, reporting progress over WebSocket
+    TransferDrive {
+        task_id: String,
+        user_id: i32,
+        locale: String,
+        direction: DriveDirection,
+        drive_folder_id: Option<String>,
+        folder_id: Option<i32>,
+    },
+
+    /// Find covers for a user's songs, reporting progress over WebSocket
+    FindCovers {
+        task_id: String,
+        user_id: i32,
+        locale: String,
+        scope: CoverScope,
+        file_ids: Vec<i32>,
+    },
 
     /// Zip a user's files, reporting progress over WebSocket
     ExportFiles {
@@ -147,6 +173,74 @@ impl TaskHandler<TaskType> for ConcreteTaskHandler {
                     &reporter,
                     task_id,
                     *user_id,
+                    file_ids,
+                    locale,
+                )
+                .await
+            }
+
+            TaskType::TransferDrive {
+                task_id,
+                user_id,
+                locale,
+                direction,
+                drive_folder_id,
+                folder_id,
+            } => {
+                let storage = self
+                    .storage
+                    .as_ref()
+                    .ok_or_else(|| eyre::eyre!("Storage not configured"))?;
+                let credentials = drive_service::credentials(&Setting::new())
+                    .ok_or_else(|| eyre::eyre!("Google credentials not configured"))?;
+                let reporter = ProgressReporter::new(
+                    self.producer.as_ref().as_ref(),
+                    Some(Setting::new().redis_url),
+                    task_id.clone(),
+                    *user_id,
+                );
+                drive_task::transfer_drive(
+                    self.db.clone(),
+                    storage,
+                    self.producer.as_ref().as_ref(),
+                    &reporter,
+                    &DriveEndpoints::default(),
+                    &credentials,
+                    DriveTransfer {
+                        user_id: *user_id,
+                        direction: *direction,
+                        drive_folder_id: drive_folder_id.clone(),
+                        folder_id: *folder_id,
+                    },
+                    locale,
+                )
+                .await
+            }
+
+            TaskType::FindCovers {
+                task_id,
+                user_id,
+                locale,
+                scope,
+                file_ids,
+            } => {
+                let storage = self
+                    .storage
+                    .as_ref()
+                    .ok_or_else(|| eyre::eyre!("Storage not configured"))?;
+                let reporter = ProgressReporter::new(
+                    self.producer.as_ref().as_ref(),
+                    Some(Setting::new().redis_url),
+                    task_id.clone(),
+                    *user_id,
+                );
+                cover_task::find_covers(
+                    self.db.clone(),
+                    storage,
+                    &reporter,
+                    &CoverSearch::default(),
+                    *user_id,
+                    *scope,
                     file_ids,
                     locale,
                 )
