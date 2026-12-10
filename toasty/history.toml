@@ -64,3 +64,8 @@ snapshot_name = "0011_snapshot.toml"
 id = 9075179926057685367
 name = "0012_drop_drive_sync.sql"
 snapshot_name = "0012_snapshot.toml"
+
+[[migrations]]
+id = 6855651289566200857
+name = "0013_add_folder_share_token.sql"
+snapshot_name = "0013_snapshot.toml"

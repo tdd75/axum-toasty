@@ -20,6 +20,8 @@ pub const PLAYER_QUEUE_MAX: usize = 500;
 pub const PLAYLIST_KIND_LIKED: &str = "liked";
 pub const PLAYLIST_KIND_CUSTOM: &str = "custom";
 pub const PLAYLIST_KIND_SHELF: &str = "shelf";
+pub const PLAYLIST_KIND_ALBUM: &str = "album";
+pub const PLAYLIST_KIND_COLLECTION: &str = "collection";
 pub const SHELF_RECENT_MAX: usize = 6;
 pub const PLAYLIST_NAME_MAX_CHARS: usize = 100;
 /// Most tracks added to a playlist in one request.

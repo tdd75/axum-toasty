@@ -17,10 +17,10 @@ pub async fn execute(
     dto: PlaylistSaveDTO,
 ) -> Result<ResponseDTO<PlaylistDTO>, ErrorDTO> {
     let name = playlist_service::validate_name(context, &dto.name)?;
-    let kind = match dto.kind {
-        Some(PlaylistKind::Shelf) => PlaylistKind::Shelf,
-        _ => PlaylistKind::Custom,
-    };
+    let kind = dto
+        .kind
+        .filter(|kind| kind.is_library())
+        .unwrap_or(PlaylistKind::Custom);
     let playlist = playlist_repository::create(
         context,
         Playlist {

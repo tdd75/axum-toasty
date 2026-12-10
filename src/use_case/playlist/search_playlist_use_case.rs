@@ -8,28 +8,35 @@ use crate::{
     },
     dto::{
         file_dto::FileDTO,
-        playlist_dto::{PlaylistKind, PlaylistListDTO, PlaylistSearchParamsDTO},
+        playlist_dto::{PlaylistListDTO, PlaylistSearchParamsDTO},
     },
     model::user::User,
     repository::{playlist_item_repository, playlist_repository, upload_repository},
     service::{playlist_service, upload_service},
 };
 
-/// The user's music playlists, or document shelves, with how many of their files still exist.
+/// The user's music playlists, or their shelves, albums or collections, with how many files still exist.
 pub async fn execute(
     context: &Context,
     user: &User,
     params: PlaylistSearchParamsDTO,
 ) -> Result<ResponseDTO<PlaylistListDTO>, ErrorDTO> {
-    let shelves = params.kind == Some(PlaylistKind::Shelf);
-    if !shelves {
+    // One kind of library list, or else the music playlists.
+    let library = params.kind.filter(|kind| kind.is_library());
+    if library.is_none() {
         playlist_service::ensure_liked(context, user.id).await?;
     }
     let mut playlists: Vec<_> = playlist_repository::find_by_user(context, user.id)
         .await
         .map_err(ErrorDTO::map_internal_error)?
         .into_iter()
-        .filter(|playlist| (playlist_service::kind_of(playlist) == PlaylistKind::Shelf) == shelves)
+        .filter(|playlist| {
+            let kind = playlist_service::kind_of(playlist);
+            match library {
+                Some(wanted) => kind == wanted,
+                None => !kind.is_library(),
+            }
+        })
         .collect();
     playlists.sort_by_key(|playlist| (!playlist_service::is_liked(playlist), playlist.id));
 
@@ -47,7 +54,7 @@ pub async fn execute(
             .filter(|item| item.playlist_id == playlist.id && kept.contains(&item.upload_id))
             .map(|item| item.upload_id)
             .collect();
-        let recent: Vec<i32> = if shelves {
+        let recent: Vec<i32> = if library.is_some() {
             ids.iter().rev().take(SHELF_RECENT_MAX).copied().collect()
         } else {
             Vec::new()

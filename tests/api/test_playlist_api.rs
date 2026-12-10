@@ -216,3 +216,32 @@ async fn test_shelves_are_listed_apart_from_playlists() {
             .all(|playlist| playlist["kind"] != "shelf")
     );
 }
+
+#[tokio::test]
+async fn test_albums_and_collections_are_listed_by_kind() {
+    let (test_app, token) = setup().await;
+    let api = Api {
+        client: Client::new(),
+        base: format!("http://{}/api/v1", test_app.base_url),
+        token,
+    };
+    use reqwest::Method;
+
+    for (name, kind) in [("Trip", "album"), ("Series", "collection")] {
+        let (status, created) = api
+            .send(
+                Method::POST,
+                "/playlist/",
+                Some(json!({"name": name, "kind": kind})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(created["kind"], kind);
+    }
+    let (_, albums) = api.send(Method::GET, "/playlist/?kind=album", None).await;
+    assert_eq!(names(&albums), ["Trip"]);
+    let (_, collections) = api
+        .send(Method::GET, "/playlist/?kind=collection", None)
+        .await;
+    assert_eq!(names(&collections), ["Series"]);
+}

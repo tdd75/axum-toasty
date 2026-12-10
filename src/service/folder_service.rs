@@ -22,6 +22,40 @@ fn user_id(context: &Context) -> i32 {
         .unwrap_or_default()
 }
 
+pub fn not_found(context: &Context) -> ErrorDTO {
+    ErrorDTO::new(
+        StatusCode::NOT_FOUND,
+        t!("folder.not_found", locale = &context.locale).to_string(),
+    )
+}
+
+/// A shared folder with every folder of its owner, to walk the shared tree.
+pub struct SharedTree {
+    pub root: Folder,
+    pub folders: Vec<Folder>,
+    ids: HashSet<i32>,
+}
+
+impl SharedTree {
+    /// Whether the folder is the shared one or nested inside it.
+    pub fn contains(&self, folder_id: i32) -> bool {
+        self.ids.contains(&folder_id)
+    }
+}
+
+/// The folder shared under `token`, or `404`.
+pub async fn find_shared(context: &Context, token: &str) -> Result<SharedTree, ErrorDTO> {
+    let root = folder_repository::find_by_share_token(context, token)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?
+        .ok_or_else(|| not_found(context))?;
+    let folders = folder_repository::find_by_user(context, root.user_id)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    let ids = with_descendants(&folders, &[root.id]).into_iter().collect();
+    Ok(SharedTree { root, folders, ids })
+}
+
 /// A folder of the current user, or `404`.
 pub async fn find_owned(context: &Context, id: i32) -> Result<Folder, ErrorDTO> {
     folder_repository::find_by_id(context, id)

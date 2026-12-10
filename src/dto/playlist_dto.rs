@@ -11,6 +11,17 @@ pub enum PlaylistKind {
     Custom,
     /// A reading list of documents, kept apart from music playlists.
     Shelf,
+    /// A group of photos.
+    Album,
+    /// A group of videos, e.g. the episodes of a series.
+    Collection,
+}
+
+impl PlaylistKind {
+    /// Shelves, albums and collections each have their own page; the rest are music playlists.
+    pub fn is_library(self) -> bool {
+        matches!(self, Self::Shelf | Self::Album | Self::Collection)
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -20,7 +31,7 @@ pub struct PlaylistDTO {
     pub kind: PlaylistKind,
     pub track_count: usize,
     pub created_at: String,
-    /// Shelves only, in the shelf list: the latest added documents, newest first, to show as covers.
+    /// Shelves, albums and collections only, in their list: the latest added files, newest first, to show as covers.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub recent: Vec<FileDTO>,
 }
@@ -34,14 +45,14 @@ pub struct PlaylistListDTO {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct PlaylistSaveDTO {
     pub name: String,
-    /// Only read when creating: `custom` (default) or `shelf`.
+    /// Only read when creating: `custom` (default), `shelf`, `album` or `collection`.
     #[serde(default)]
     pub kind: Option<PlaylistKind>,
 }
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
 pub struct PlaylistSearchParamsDTO {
-    /// `shelf` lists document shelves; otherwise the music playlists.
+    /// `shelf`, `album` or `collection` lists those; otherwise the music playlists.
     pub kind: Option<PlaylistKind>,
 }
 

@@ -173,3 +173,78 @@ async fn test_deleting_a_folder_removes_everything_inside() {
     let (_, rest) = send(client.get(url(&test_app, "/file/")), &token).await;
     assert_eq!(rest["items"][0]["id"], kept);
 }
+
+#[tokio::test]
+async fn test_shared_folder_lists_and_downloads_nested_files() {
+    let (test_app, token) = setup().await;
+    let root = create_folder(&test_app, &token, "Trip", None).await;
+    let child = create_folder(&test_app, &token, "Day 1", Some(root)).await;
+    let outside = create_folder(&test_app, &token, "Private", None).await;
+    let (file, _) = upload(&test_app, &token, Some(child)).await;
+    let (hidden, _) = upload(&test_app, &token, Some(outside)).await;
+
+    let share_url = url(&test_app, &format!("/folder/{root}/share/"));
+    let (status, folder) = send(Client::new().post(&share_url), &token).await;
+    assert_eq!(status, StatusCode::OK);
+    let share = folder["share_token"].as_str().unwrap().to_string();
+
+    let public = Client::new();
+    let listing: Value = public
+        .get(url(&test_app, &format!("/share/folder/{share}/")))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(listing["name"], "Trip");
+    assert_eq!(listing["folders"][0]["name"], "Day 1");
+
+    let nested: Value = public
+        .get(url(
+            &test_app,
+            &format!("/share/folder/{share}/?folder_id={child}"),
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(nested["path"].as_array().unwrap().len(), 2);
+    assert_eq!(nested["files"][0]["id"], file);
+
+    let no_redirect = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let download = |id: i64| {
+        no_redirect
+            .get(url(&test_app, &format!("/share/folder/{share}/file/{id}/")))
+            .send()
+    };
+    assert_eq!(
+        download(file).await.unwrap().status(),
+        StatusCode::TEMPORARY_REDIRECT
+    );
+    assert_eq!(
+        download(hidden).await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    let outside_listing = public
+        .get(url(
+            &test_app,
+            &format!("/share/folder/{share}/?folder_id={outside}"),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(outside_listing.status(), StatusCode::NOT_FOUND);
+
+    let (status, _) = send(Client::new().delete(&share_url), &token).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        download(file).await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+}

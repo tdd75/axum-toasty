@@ -197,7 +197,7 @@ pub async fn search_by_user(
     kind: &str,
     folder: Option<Option<i32>>,
     name: Option<&str>,
-    extension: Option<&str>,
+    extensions: &[&str],
     content_type_prefixes: Option<&[&str]>,
     order_by: &[(UploadOrderByField, SortOrder)],
     page: Option<u64>,
@@ -232,17 +232,24 @@ pub async fn search_by_user(
             query = query.filter(matches);
         }
     }
-    let patterns = [
-        name.map(|name| format!("%{}%", escape_like(&nfc(name)))),
-        extension.map(|extension| format!("%.{}", escape_like(&nfc(extension)))),
-    ];
-    for pattern in patterns.into_iter().flatten() {
-        // Postgres needs ILIKE to ignore case; SQLite's LIKE already does.
-        query = if txn.capability().native_ilike {
-            query.filter(Upload::fields().name().ilike(pattern))
+    // Postgres needs ILIKE to ignore case; SQLite's LIKE already does.
+    let native_ilike = txn.capability().native_ilike;
+    let name_like = |pattern: String| {
+        if native_ilike {
+            Upload::fields().name().ilike(pattern)
         } else {
-            query.filter(Upload::fields().name().like_with_escape(pattern, '\\'))
-        };
+            Upload::fields().name().like_with_escape(pattern, '\\')
+        }
+    };
+    if let Some(name) = name {
+        query = query.filter(name_like(format!("%{}%", escape_like(&nfc(name)))));
+    }
+    let any_extension = extensions
+        .iter()
+        .map(|extension| name_like(format!("%.{}", escape_like(&nfc(extension)))))
+        .reduce(|any, next| any.or(next));
+    if let Some(any_extension) = any_extension {
+        query = query.filter(any_extension);
     }
     let total_count = query.clone().count().exec(&mut txn).await? as usize;
 

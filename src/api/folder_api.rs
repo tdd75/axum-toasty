@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use axum::{
     Extension, Json,
     extract::{Path, Query},
+    response::Redirect,
 };
 
 use crate::{
@@ -12,11 +13,13 @@ use crate::{
     },
     dto::folder_dto::{
         FolderCreateDTO, FolderDTO, FolderListDTO, FolderSearchParamsDTO, FolderUpdateDTO,
+        SharedFolderDTO, SharedFolderParamsDTO,
     },
     model::user::User,
     use_case::folder::{
         create_folder_use_case, delete_folder_use_case, get_folder_use_case,
-        search_folder_use_case, update_folder_use_case,
+        get_shared_folder_use_case, open_shared_folder_file_use_case, search_folder_use_case,
+        share_folder_use_case, unshare_folder_use_case, update_folder_use_case,
     },
 };
 
@@ -97,4 +100,65 @@ pub async fn delete_folder(
     Path(id): Path<i32>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     delete_folder_use_case::execute(&context, id).await
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/folder/{id}/share/",
+    tags = ["Folder"],
+    security(("bearer_auth" = [])),
+    params(("id" = i32, Path)),
+    responses((status = StatusCode::OK, body = FolderDTO)),
+)]
+pub async fn share_folder(
+    Extension(context): Extension<Context>,
+    Path(id): Path<i32>,
+) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
+    share_folder_use_case::execute(&context, id).await
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/v1/folder/{id}/share/",
+    tags = ["Folder"],
+    security(("bearer_auth" = [])),
+    params(("id" = i32, Path)),
+    responses((status = StatusCode::NO_CONTENT)),
+)]
+pub async fn unshare_folder(
+    Extension(context): Extension<Context>,
+    Path(id): Path<i32>,
+) -> Result<ResponseDTO<()>, ErrorDTO> {
+    unshare_folder_use_case::execute(&context, id).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/share/folder/{token}/",
+    tags = ["Folder"],
+    params(("token" = String, Path), SharedFolderParamsDTO),
+    responses((status = StatusCode::OK, body = SharedFolderDTO)),
+)]
+pub async fn get_shared_folder(
+    Extension(context): Extension<Context>,
+    Path(token): Path<String>,
+    Query(params): Query<SharedFolderParamsDTO>,
+) -> Result<ResponseDTO<SharedFolderDTO>, ErrorDTO> {
+    get_shared_folder_use_case::execute(&context, &token, params).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/share/folder/{token}/file/{id}/",
+    tags = ["Folder"],
+    params(("token" = String, Path), ("id" = i32, Path)),
+    responses((status = StatusCode::TEMPORARY_REDIRECT)),
+)]
+pub async fn open_shared_folder_file(
+    Extension(context): Extension<Context>,
+    Path((token, id)): Path<(String, i32)>,
+) -> Result<Redirect, ErrorDTO> {
+    open_shared_folder_file_use_case::execute(&context, &token, id)
+        .await
+        .map(|url| Redirect::temporary(&url))
 }

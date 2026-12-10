@@ -34,6 +34,28 @@ pub async fn find_by_user(context: &Context, user_id: i32) -> Result<Vec<Folder>
         .await?)
 }
 
+pub async fn find_by_share_token(context: &Context, token: &str) -> Result<Option<Folder>> {
+    let mut txn = context.txn();
+    Ok(Folder::filter(Folder::fields().share_token().eq(token))
+        .first()
+        .exec(&mut txn)
+        .await?)
+}
+
+pub async fn update_share_token(
+    context: &Context,
+    mut folder: Folder,
+    share_token: Option<String>,
+) -> Result<Folder> {
+    let mut txn = context.txn();
+    folder
+        .update()
+        .share_token(share_token)
+        .exec(&mut txn)
+        .await?;
+    Ok(folder)
+}
+
 pub async fn update_name(context: &Context, mut folder: Folder, name: String) -> Result<Folder> {
     let mut txn = context.txn();
     folder.update().name(nfc(&name)).exec(&mut txn).await?;

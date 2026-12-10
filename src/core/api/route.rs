@@ -52,6 +52,14 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
         .route("/api/v1/auth/logout/", post(auth_api::logout))
         .route("/api/v1/share/{token}/", get(file_api::open_shared_file))
         .route(
+            "/api/v1/share/folder/{token}/",
+            get(folder_api::get_shared_folder),
+        )
+        .route(
+            "/api/v1/share/folder/{token}/file/{id}/",
+            get(folder_api::open_shared_folder_file),
+        )
+        .route(
             "/api/v1/auth/verify-email-code/",
             post(auth_api::verify_email_code),
         )
@@ -148,6 +156,10 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
             get(folder_api::get_folder)
                 .patch(folder_api::update_folder)
                 .delete(folder_api::delete_folder),
+        )
+        .route(
+            "/api/v1/folder/{id}/share/",
+            post(folder_api::share_folder).delete(folder_api::unshare_folder),
         )
         .route(
             "/api/v1/file/{id}/share/",

@@ -15,7 +15,7 @@ pub struct FileSearchParamsDTO {
     pub folder_id: Option<i32>,
     /// Case-insensitive part of the file name, matched across every folder.
     pub name: Option<String>,
-    /// File extension such as `pdf`, matched case-insensitively across every folder.
+    /// File extensions such as `pdf` or `pdf,epub`, matched case-insensitively across every folder.
     pub ext: Option<String>,
     /// Only audio, video, image or document files, across every folder.
     pub media: Option<MediaKind>,

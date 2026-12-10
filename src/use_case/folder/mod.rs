@@ -1,5 +1,9 @@
 pub mod create_folder_use_case;
 pub mod delete_folder_use_case;
 pub mod get_folder_use_case;
+pub mod get_shared_folder_use_case;
+pub mod open_shared_folder_file_use_case;
 pub mod search_folder_use_case;
+pub mod share_folder_use_case;
+pub mod unshare_folder_use_case;
 pub mod update_folder_use_case;

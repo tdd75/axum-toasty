@@ -124,7 +124,7 @@ async fn run(
         UploadKind::File.as_ref(),
         None,
         None,
-        None,
+        &[],
         Some(MediaKind::Audio.content_type_prefixes()),
         &[(UploadOrderByField::Name, SortOrder::Asc)],
         None,

@@ -83,7 +83,7 @@ async fn library_ids(
         UploadKind::File.as_ref(),
         None,
         name,
-        None,
+        &[],
         Some(dto.media.content_type_prefixes()),
         &[(UploadOrderByField::Name, SortOrder::Asc)],
         None,

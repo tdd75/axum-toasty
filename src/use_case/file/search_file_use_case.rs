@@ -24,13 +24,16 @@ pub async fn execute(
         .as_deref()
         .map(str::trim)
         .filter(|name| !name.is_empty());
-    let extension = dto
+    let extensions: Vec<&str> = dto
         .ext
         .as_deref()
+        .unwrap_or_default()
+        .split(',')
         .map(|ext| ext.trim().trim_start_matches('.'))
-        .filter(|ext| !ext.is_empty());
+        .filter(|ext| !ext.is_empty())
+        .collect();
     let content_type_prefixes = dto.media.map(|media| media.content_type_prefixes());
-    let everywhere = name.is_some() || extension.is_some() || content_type_prefixes.is_some();
+    let everywhere = name.is_some() || !extensions.is_empty() || content_type_prefixes.is_some();
     if !everywhere {
         folder_service::ensure_target(context, dto.folder_id).await?;
     }
@@ -40,7 +43,7 @@ pub async fn execute(
         UploadKind::File.as_ref(),
         (!everywhere).then_some(dto.folder_id),
         name,
-        extension,
+        &extensions,
         content_type_prefixes,
         &parse_file_order_by(dto.order_by.as_deref()),
         dto.page,

@@ -397,6 +397,10 @@ async fn test_file_search_by_extension() {
         names(&client, &test_app, &token, "?ext=pdf").await,
         ["b.pdf", "a.PDF"]
     );
+    assert_eq!(
+        names(&client, &test_app, &token, "?ext=pdf,txt").await,
+        ["c.txt", "b.pdf", "a.PDF"]
+    );
     let list: Value = client
         .get(url(&test_app, "/file/"))
         .bearer_auth(&token)

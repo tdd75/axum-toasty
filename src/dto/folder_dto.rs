@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use crate::model::folder::Folder;
+use crate::{dto::file_dto::FileDTO, model::folder::Folder};
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
 pub struct FolderSearchParamsDTO {
@@ -34,6 +34,9 @@ pub struct FolderDTO {
     pub name: String,
     pub parent_id: Option<i32>,
     pub created_at: String,
+    /// Present while the folder is shared through `/api/v1/share/folder/{share_token}/`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub share_token: Option<String>,
     /// Ancestors from the top level down, only returned when reading a single folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<Vec<FolderRefDTO>>,
@@ -49,6 +52,7 @@ impl From<Folder> for FolderDTO {
             name: folder.name,
             parent_id: folder.parent_id,
             created_at: folder.created_at,
+            share_token: folder.share_token,
             path: None,
             size: None,
         }
@@ -58,4 +62,22 @@ impl From<Folder> for FolderDTO {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct FolderListDTO {
     pub items: Vec<FolderDTO>,
+}
+
+#[derive(Debug, Deserialize, IntoParams, ToSchema)]
+pub struct SharedFolderParamsDTO {
+    /// A folder inside the shared one; the shared folder itself when absent.
+    pub folder_id: Option<i32>,
+}
+
+/// What anyone with the link sees of a shared folder.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SharedFolderDTO {
+    pub id: i32,
+    pub name: String,
+    /// From the shared folder down to this one.
+    pub path: Vec<FolderRefDTO>,
+    pub folders: Vec<FolderRefDTO>,
+    /// With preview links; `download_url` points at the share's download endpoint.
+    pub files: Vec<FileDTO>,
 }

@@ -44,6 +44,19 @@ fn test_render_uses_epub_cover() {
 }
 
 #[test]
+fn test_render_uses_pdf_first_page() {
+    let pdf = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+
+    assert!(thumbnail::supports("application/pdf", Some("book.pdf")));
+    let rendered = thumbnail::render("application/pdf", Some("book.pdf"), pdf)
+        .unwrap()
+        .unwrap();
+    let image = image::load_from_memory(&rendered.bytes).unwrap();
+    assert_eq!(image.height(), 320);
+    assert_eq!(rendered.content_type, "image/jpeg");
+}
+
+#[test]
 fn test_render_skips_unsupported_files() {
     assert!(!thumbnail::supports("text/plain", Some("notes.txt")));
     assert!(

@@ -5,8 +5,8 @@ use rust_i18n::t;
 
 use crate::{
     constant::{
-        PLAYLIST_KIND_CUSTOM, PLAYLIST_KIND_LIKED, PLAYLIST_KIND_SHELF, PLAYLIST_NAME_MAX_CHARS,
-        UploadKind,
+        PLAYLIST_KIND_ALBUM, PLAYLIST_KIND_COLLECTION, PLAYLIST_KIND_CUSTOM, PLAYLIST_KIND_LIKED,
+        PLAYLIST_KIND_SHELF, PLAYLIST_NAME_MAX_CHARS, UploadKind,
     },
     core::{context::Context, dto::error_dto::ErrorDTO},
     dto::playlist_dto::{PlaylistDTO, PlaylistKind},
@@ -136,6 +136,8 @@ pub fn kind_of(playlist: &Playlist) -> PlaylistKind {
     match playlist.kind.as_str() {
         PLAYLIST_KIND_LIKED => PlaylistKind::Liked,
         PLAYLIST_KIND_SHELF => PlaylistKind::Shelf,
+        PLAYLIST_KIND_ALBUM => PlaylistKind::Album,
+        PLAYLIST_KIND_COLLECTION => PlaylistKind::Collection,
         _ => PlaylistKind::Custom,
     }
 }
@@ -145,6 +147,8 @@ pub fn kind_value(kind: PlaylistKind) -> &'static str {
         PlaylistKind::Liked => PLAYLIST_KIND_LIKED,
         PlaylistKind::Custom => PLAYLIST_KIND_CUSTOM,
         PlaylistKind::Shelf => PLAYLIST_KIND_SHELF,
+        PlaylistKind::Album => PLAYLIST_KIND_ALBUM,
+        PlaylistKind::Collection => PLAYLIST_KIND_COLLECTION,
     }
 }
 

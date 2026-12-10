@@ -1,4 +1,8 @@
-use std::io::{Cursor, Read};
+use std::{
+    io::{Cursor, Read, Write},
+    process::{Command, Stdio},
+    thread,
+};
 
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 use zip::ZipArchive;
@@ -11,9 +15,11 @@ pub struct Thumbnail {
     pub content_type: &'static str,
 }
 
-/// Whether a thumbnail can be made: images, and EPUB books through their cover.
+/// Whether a thumbnail can be made: images, EPUB books through their cover, and PDFs through their first page.
 pub fn supports(content_type: &str, file_name: Option<&str>) -> bool {
-    content_type.starts_with("image/") || is_epub(content_type, file_name)
+    content_type.starts_with("image/")
+        || is_epub(content_type, file_name)
+        || is_pdf(content_type, file_name)
 }
 
 /// Renders a small preview, or `None` when the file has nothing to show.
@@ -31,12 +37,44 @@ pub fn render(
             None => Ok(None),
         };
     }
+    if is_pdf(content_type, file_name) {
+        return render_image(&pdf_first_page(bytes)?, THUMBNAIL_SIZE).map(Some);
+    }
     Ok(None)
 }
 
 fn is_epub(content_type: &str, file_name: Option<&str>) -> bool {
     content_type == "application/epub+zip"
         || file_name.is_some_and(|name| name.to_lowercase().ends_with(".epub"))
+}
+
+fn is_pdf(content_type: &str, file_name: Option<&str>) -> bool {
+    content_type == "application/pdf"
+        || file_name.is_some_and(|name| name.to_lowercase().ends_with(".pdf"))
+}
+
+/// Draws the first page as a PNG with poppler's `pdftoppm`.
+fn pdf_first_page(bytes: &[u8]) -> eyre::Result<Vec<u8>> {
+    let size = THUMBNAIL_SIZE.to_string();
+    let mut child = Command::new("pdftoppm")
+        .args(["-q", "-f", "1", "-l", "1", "-singlefile", "-png"])
+        .args(["-scale-to", &size, "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut stdin = child.stdin.take().expect("stdin is piped");
+    // Feed the PDF while reading the image so neither pipe fills up and blocks.
+    let output = thread::scope(|scope| {
+        scope.spawn(move || stdin.write_all(bytes));
+        child.wait_with_output()
+    })?;
+    eyre::ensure!(
+        output.status.success(),
+        "pdftoppm failed: {}",
+        output.status
+    );
+    Ok(output.stdout)
 }
 
 /// A larger render of a picture, for track covers shown full width.
