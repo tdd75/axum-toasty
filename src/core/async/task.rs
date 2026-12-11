@@ -204,7 +204,7 @@ impl TaskHandler<TaskType> for ConcreteTaskHandler {
                     storage,
                     self.producer.as_ref().as_ref(),
                     &reporter,
-                    &DriveEndpoints::default(),
+                    &DriveEndpoints::from_setting(&Setting::new()),
                     &credentials,
                     DriveTransfer {
                         user_id: *user_id,

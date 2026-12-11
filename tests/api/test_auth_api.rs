@@ -1407,6 +1407,57 @@ mod google_login_tests {
         }
     }
 
+    fn query_value(url: &str, name: &str) -> String {
+        let query = url
+            .split_once('?')
+            .map(|(_, query)| query)
+            .unwrap_or_default();
+        form_urlencoded::parse(query.as_bytes())
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.into_owned())
+            .unwrap()
+    }
+
+    /// Starts a Google sign-in and returns the state Google would send back.
+    async fn start(test_app: &TestApp) -> String {
+        let response = client()
+            .get(format!("http://{}/api/v1/auth/google/", test_app.base_url))
+            .send()
+            .await
+            .unwrap();
+        let location = response.headers()["location"].to_str().unwrap();
+        query_value(location, "state")
+    }
+
+    #[tokio::test]
+    async fn test_google_callback_signs_in_and_links_the_account() {
+        let test_app = TestApp::spawn_app().await;
+        for _ in 0..2 {
+            let state = start(&test_app).await;
+            let response = client()
+                .get(format!(
+                    "http://{}/api/v1/auth/google/callback/?code=code&state={state}",
+                    test_app.base_url
+                ))
+                .header("cookie", format!("google_oauth_state={state}"))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let cookies: Vec<_> = response
+                .headers()
+                .get_all("set-cookie")
+                .iter()
+                .map(|value| value.to_str().unwrap().to_string())
+                .collect();
+            assert!(
+                cookies
+                    .iter()
+                    .any(|cookie| cookie.starts_with("access_token="))
+            );
+        }
+    }
+
     #[tokio::test]
     async fn test_google_callback_rejects_wrong_state() {
         let test_app = TestApp::spawn_app().await;

@@ -65,6 +65,8 @@ pub struct Setting {
     pub admin_email: Option<String>,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
+    /// Serves every Google API from one base URL instead of Google's hosts; tests point it at a mock.
+    pub google_api_url: Option<String>,
     pub turnstile_secret_key: Option<String>,
     pub allowed_origins: Vec<String>,
     pub page_size_limit: Option<u64>,
@@ -159,6 +161,10 @@ impl Setting {
             admin_email: var("ADMIN_EMAIL").ok().filter(|s| !s.is_empty()),
             google_client_id: var("GOOGLE_CLIENT_ID").ok().filter(|s| !s.is_empty()),
             google_client_secret: var("GOOGLE_CLIENT_SECRET").ok().filter(|s| !s.is_empty()),
+            google_api_url: var("GOOGLE_API_URL")
+                .ok()
+                .map(|s| s.trim_end_matches('/').to_string())
+                .filter(|s| !s.is_empty()),
             turnstile_secret_key: var("TURNSTILE_SECRET_KEY").ok().filter(|s| !s.is_empty()),
             allowed_origins: var("ALLOWED_ORIGINS")
                 .unwrap_or_else(|_| "*".to_string())

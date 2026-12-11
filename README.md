@@ -205,7 +205,7 @@ Each `kind` (`UploadKind` in `src/constant/`) defines its allowed content types 
 
 ### Google Drive Transfer
 
-Users can copy a folder from Google Drive into their files, or from their files to Google Drive. It uses the Google sign-in client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); enable the Google Drive API for it, add the `https://www.googleapis.com/auth/drive` scope to the consent screen and register `{APP_URL}/api/v1/drive/callback/` as another redirect URI. While the consent screen is unverified, Google only lets its test users connect.
+Users can copy a folder from Google Drive into their files, or from their files to Google Drive. It uses the Google sign-in client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); enable the Google Drive API for it, add the `https://www.googleapis.com/auth/drive` scope to the consent screen and register `{APP_URL}/api/v1/drive/callback/` as another redirect URI. While the consent screen is unverified, Google only lets its test users connect. Leave `GOOGLE_API_URL` empty: when set, every Google OAuth and Drive call goes to that base URL instead (`/token`, `/revoke`, `/userinfo`, `/drive/v3`, `/upload/drive/v3`), which the tests use to point at a local mock.
 
 - `GET /api/v1/drive/connect/`: sends the browser to Google; the callback stores the connection (the refresh token is encrypted with a key derived from `JWT_SECRET`, so changing it means reconnecting) and opens `/user/files?connections=1` (the Connections dialog on the Files page), adding `&drive_error=failed` (or `unavailable`) on failure.
 - `GET /api/v1/drive/`: `available`, `connected` and `email`.

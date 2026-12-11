@@ -31,11 +31,16 @@ impl Runbook for GenerateThumbnails {
         context: &Context,
         _args: &[String],
     ) -> Result<RunbookExecutionResult, RunbookError> {
-        let s3 = setting
-            .s3
-            .as_ref()
-            .ok_or_else(|| RunbookError::service_unavailable("Storage is not configured"))?;
-        let storage = Storage::s3(s3).map_err(RunbookError::internal_error)?;
+        // The context's storage when it has one, else the configured bucket.
+        let storage = match &context.storage {
+            Some(storage) => storage.clone(),
+            None => {
+                let s3 = setting.s3.as_ref().ok_or_else(|| {
+                    RunbookError::service_unavailable("Storage is not configured")
+                })?;
+                Storage::s3(s3).map_err(RunbookError::internal_error)?
+            }
+        };
         generate_thumbnails(context, &storage).await
     }
 }

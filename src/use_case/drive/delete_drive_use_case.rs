@@ -15,7 +15,8 @@ pub async fn execute(context: &Context, user_id: i32) -> Result<ResponseDTO<()>,
     let account = drive_service::find_account(context, user_id).await?;
     if drive_service::credentials(&Setting::new()).is_some()
         && let Ok(token) = drive_service::open_token(&account.refresh_token)
-        && let Err(error) = google_drive::revoke(&DriveEndpoints::default(), &token).await
+        && let Err(error) =
+            google_drive::revoke(&DriveEndpoints::from_setting(&Setting::new()), &token).await
     {
         tracing::warn!("Could not revoke Google Drive access: {error}");
     }

@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 
 use crate::{
+    config::setting::Setting,
     core::{
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
@@ -18,9 +19,13 @@ pub async fn execute(
 ) -> Result<ResponseDTO<Vec<DriveItemDTO>>, ErrorDTO> {
     let credentials = drive_service::require_credentials(context)?;
     let account = drive_service::find_account(context, user_id).await?;
-    let client = drive_service::client(&DriveEndpoints::default(), &credentials, &account)
-        .await
-        .map_err(|error| drive_service::client_error(context, error))?;
+    let client = drive_service::client(
+        &DriveEndpoints::from_setting(&Setting::new()),
+        &credentials,
+        &account,
+    )
+    .await
+    .map_err(|error| drive_service::client_error(context, error))?;
     let items = client
         .children(query.parent_id.as_deref().unwrap_or("root"))
         .await

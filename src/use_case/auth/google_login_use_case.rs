@@ -39,6 +39,7 @@ pub async fn execute(
         ));
     };
     let profile = google_oauth::fetch_profile(
+        setting.google_api_url.as_deref(),
         client_id,
         client_secret,
         &auth_service::google_redirect_uri(&setting),

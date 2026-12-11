@@ -17,6 +17,15 @@ use uuid::Uuid;
 static TEST_ENV: LazyLock<()> = LazyLock::new(|| {
     // SAFETY: set once, before any test reads the environment.
     unsafe { std::env::set_var("TURNSTILE_SECRET_KEY", "") };
+    // Google calls go to a local mock, with credentials set whatever the .env holds.
+    unsafe {
+        std::env::set_var(
+            "GOOGLE_API_URL",
+            super::google_mock::GOOGLE_API_URL.as_str(),
+        );
+        std::env::set_var("GOOGLE_CLIENT_ID", "test-client");
+        std::env::set_var("GOOGLE_CLIENT_SECRET", "test-secret");
+    }
     let _ = dotenv();
 });
 

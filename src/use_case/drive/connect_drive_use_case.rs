@@ -31,7 +31,7 @@ pub async fn execute(
     }
 
     let credentials = drive_service::require_credentials(context)?;
-    let endpoints = DriveEndpoints::default();
+    let endpoints = DriveEndpoints::from_setting(&Setting::new());
     let tokens = google_drive::exchange_code(
         &endpoints,
         &credentials.client_id,

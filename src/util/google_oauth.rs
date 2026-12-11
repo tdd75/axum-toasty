@@ -27,8 +27,10 @@ pub fn authorize_url(client_id: &str, redirect_uri: &str, state: &str) -> String
     format!("{AUTHORIZE_URL}?{query}")
 }
 
-/// Exchanges an authorization code and reads the signed-in Google profile.
+/// Exchanges an authorization code and reads the signed-in Google profile. `api_url` replaces
+/// Google's hosts when set.
 pub async fn fetch_profile(
+    api_url: Option<&str>,
     client_id: &str,
     client_secret: &str,
     redirect_uri: &str,
@@ -46,9 +48,13 @@ pub async fn fetch_profile(
         .append_pair("redirect_uri", redirect_uri)
         .append_pair("grant_type", "authorization_code")
         .finish();
+    let (token_url, userinfo_url) = match api_url {
+        Some(base) => (format!("{base}/token"), format!("{base}/userinfo")),
+        None => (TOKEN_URL.to_string(), USERINFO_URL.to_string()),
+    };
     let client = reqwest::Client::new();
     let token: Token = client
-        .post(TOKEN_URL)
+        .post(token_url)
         .header("content-type", "application/x-www-form-urlencoded")
         .body(body)
         .send()
@@ -58,7 +64,7 @@ pub async fn fetch_profile(
         .json()
         .await?;
     Ok(client
-        .get(USERINFO_URL)
+        .get(userinfo_url)
         .bearer_auth(token.access_token)
         .send()
         .await?

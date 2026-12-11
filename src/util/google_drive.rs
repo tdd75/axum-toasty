@@ -1,3 +1,4 @@
+use crate::config::setting::Setting;
 use eyre::{Result, eyre};
 use reqwest::{Body, Client, Response, StatusCode, header};
 use serde::Deserialize;
@@ -24,6 +25,21 @@ impl Default for DriveEndpoints {
             revoke: "https://oauth2.googleapis.com/revoke".to_string(),
             api: "https://www.googleapis.com/drive/v3".to_string(),
             upload: "https://www.googleapis.com/upload/drive/v3".to_string(),
+        }
+    }
+}
+
+impl DriveEndpoints {
+    /// Google's hosts, or the ones under `GOOGLE_API_URL` when it is set.
+    pub fn from_setting(setting: &Setting) -> Self {
+        match &setting.google_api_url {
+            Some(base) => Self {
+                token: format!("{base}/token"),
+                revoke: format!("{base}/revoke"),
+                api: format!("{base}/drive/v3"),
+                upload: format!("{base}/upload/drive/v3"),
+            },
+            None => Self::default(),
         }
     }
 }

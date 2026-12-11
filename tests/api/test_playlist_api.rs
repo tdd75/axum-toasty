@@ -245,3 +245,47 @@ async fn test_albums_and_collections_are_listed_by_kind() {
         .await;
     assert_eq!(names(&collections), ["Series"]);
 }
+
+#[tokio::test]
+async fn test_playlist_details_unlike_and_invalid_input() {
+    let (test_app, token) = setup().await;
+    let ids = insert_tracks(&test_app, &["a.mp3"]).await;
+    let api = Api {
+        client: Client::new(),
+        base: format!("http://{}/api/v1", test_app.base_url),
+        token,
+    };
+    use reqwest::Method;
+
+    let (_, created) = api
+        .send(Method::POST, "/playlist/", Some(json!({"name": "Mix"})))
+        .await;
+    let (status, found) = api
+        .send(Method::GET, &format!("/playlist/{}/", created["id"]), None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(found["name"], "Mix");
+    let (status, _) = api.send(Method::GET, "/playlist/9999/", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (status, _) = api
+        .send(Method::POST, "/playlist/", Some(json!({"name": "  "})))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let too_many: Vec<i32> = (1..=501).collect();
+    let (status, _) = api
+        .send(
+            Method::POST,
+            &format!("/playlist/{}/track/", created["id"]),
+            Some(json!({"file_ids": too_many})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let like = format!("/like/{}/", ids[0]);
+    api.send(Method::PUT, &like, None).await;
+    let (status, _) = api.send(Method::DELETE, &like, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, liked) = api.send(Method::GET, "/like/", None).await;
+    assert_eq!(liked["file_ids"], json!([]));
+}
