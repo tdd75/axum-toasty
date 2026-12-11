@@ -162,6 +162,14 @@ deploy:
 	$(PROD_COMPOSE) exec -T nginx sh -c '/docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null && nginx -t -q && nginx -s reload'
 	scripts/rollout.sh axum backend 8000 --env-file $(ENV_FILE) -f docker-compose.prod.yml
 
+# Releases main of this repo and the frontend (FE_DIR) to the prod server (PROD_HOST, in .env).
+FE_DIR ?= ../my-sveltekit
+PROD_URL ?= https://antaru.xyz
+.PHONY: release-prod
+release-prod:
+	test -n "$(PROD_HOST)" || { echo "Set PROD_HOST (user@host of the prod server) in .env"; exit 1; }
+	scripts/release-prod.sh $(PROD_HOST) $(FE_DIR) $(PROD_URL)
+
 .PHONY: prod-db-backup
 prod-db-backup:
 	$(PROD_COMPOSE) exec -T axum /app/runbook run backup-db
