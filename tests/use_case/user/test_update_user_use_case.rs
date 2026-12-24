@@ -1,5 +1,6 @@
 use axum_toasty::dto::user_dto::{UserCreateDTO, UserUpdateDTO};
 use axum_toasty::use_case::user::update_user_use_case;
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -73,9 +74,13 @@ mod update_user_tests {
             phone: None,
         };
 
-        let result =
-            update_user_use_case::execute(&context, 999999, update_dto, vec!["email".to_string()])
-                .await;
+        let result = update_user_use_case::execute(
+            &context,
+            Uuid::from_u128(999999),
+            update_dto,
+            vec!["email".to_string()],
+        )
+        .await;
 
         assert!(result.is_err());
         let error = result.unwrap_err();

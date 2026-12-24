@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
+use uuid::Uuid;
 
-use crate::util::google_drive::DriveFile;
+use crate::util::google::drive::DriveFile;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct DriveItemDTO {
@@ -48,7 +49,7 @@ pub struct DriveTransferDTO {
     /// The Drive folder: the source for `from_drive`, the destination for `to_drive`; My Drive when absent.
     pub drive_folder_id: Option<String>,
     /// The app folder: the destination for `from_drive`, the source for `to_drive`; the top level when absent.
-    pub folder_id: Option<i32>,
+    pub folder_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]

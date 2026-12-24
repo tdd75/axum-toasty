@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     constant::UPLOAD_STATUS_PENDING,
@@ -14,8 +15,8 @@ use crate::{
 /// Drops an unfinished upload so its reserved size frees up right away.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
-    id: i32,
+    user_id: Uuid,
+    id: Uuid,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     let upload = upload_repository::find_by_id(context, id)
         .await

@@ -10,6 +10,7 @@ endif
 MIGRATION_NAME_ARG := $(if $(name),--name $(name),)
 BACKUP_KEY_ARG := $(if $(key),--key $(key),)
 # Env file of the docker stack; .env sets ENV_FILE=.env.dev to run the same stack locally.
+export STACK_NAME := $(or $(STACK_NAME),starter)
 export ENV_FILE := $(or $(ENV_FILE),.env.prod)
 PROD_COMPOSE := docker compose --env-file $(ENV_FILE) -f docker-compose.prod.yml
 
@@ -144,7 +145,7 @@ docker-dev:
 
 .PHONY: docker-prod
 docker-prod:
-	docker network create web 2>/dev/null || true
+	docker network create "$(or $(STACK_NAME),starter)-web" 2>/dev/null || true
 	$(PROD_COMPOSE) build
 	$(PROD_COMPOSE) down
 	$(PROD_COMPOSE) up -d postgres redis
@@ -154,7 +155,7 @@ docker-prod:
 # Zero-downtime release: build, migrate, then swap the app container once the new one is healthy.
 .PHONY: deploy
 deploy:
-	docker network create web 2>/dev/null || true
+	docker network create "$(or $(STACK_NAME),starter)-web" 2>/dev/null || true
 	$(PROD_COMPOSE) build axum
 	$(PROD_COMPOSE) up -d --no-recreate postgres redis
 	$(PROD_COMPOSE) run --rm --no-deps axum bash -c 'toasty migration apply && /app/runbook run seed'
@@ -164,9 +165,10 @@ deploy:
 
 # Releases main of this repo and the frontend (FE_DIR) to the prod server (PROD_HOST, in .env).
 FE_DIR ?= ../my-sveltekit
-PROD_URL ?= https://antaru.xyz
+PROD_URL ?=
 .PHONY: release-prod
 release-prod:
+	test -n "$(PROD_URL)" || { echo "Set PROD_URL to the public site URL"; exit 1; }
 	test -n "$(PROD_HOST)" || { echo "Set PROD_HOST (user@host of the prod server) in .env"; exit 1; }
 	scripts/release-prod.sh $(PROD_HOST) $(FE_DIR) $(PROD_URL)
 

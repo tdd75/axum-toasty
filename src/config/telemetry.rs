@@ -9,7 +9,7 @@ use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::{EnvFilter, Layer, Registry, fmt};
 
-const SERVICE_NAME: &str = "axum-toasty";
+const SERVICE_NAME: &str = "axum_toasty";
 
 /// OTLP exporters for traces, logs and metrics (Tempo, Loki and Mimir on Grafana Cloud).
 pub struct OtelProviders {

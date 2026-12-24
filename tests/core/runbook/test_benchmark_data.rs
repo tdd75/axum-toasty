@@ -1,6 +1,6 @@
 use axum_toasty::{
     core::{context::Context, runbook},
-    model::{folder::Folder, refresh_token::RefreshToken, upload::Upload, user::User},
+    model::{auth::refresh_token::RefreshToken, folder::Folder, upload::Upload, user::User},
     repository::user_repository,
 };
 

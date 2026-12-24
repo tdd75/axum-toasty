@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -7,7 +8,10 @@ use crate::{
     model::drive_account::DriveAccount,
     repository::drive_account_repository,
     util::{
-        google_drive::{self, AccessRevoked, DriveClient, DriveEndpoints},
+        google::{
+            self,
+            drive::{AccessRevoked, DriveClient, DriveEndpoints},
+        },
         secret,
     },
 };
@@ -52,7 +56,7 @@ pub fn state_cookie(value: &str, max_age: i64) -> String {
 }
 
 /// Binds the OAuth state to the user, since auth cookies are not sent on the way back.
-pub fn seal_state(user_id: i32, state: &str) -> eyre::Result<String> {
+pub fn seal_state(user_id: Uuid, state: &str) -> eyre::Result<String> {
     secret::seal(
         &Setting::new().jwt_secret,
         STATE_PURPOSE,
@@ -60,7 +64,7 @@ pub fn seal_state(user_id: i32, state: &str) -> eyre::Result<String> {
     )
 }
 
-pub fn open_state(sealed: &str) -> Option<(i32, String)> {
+pub fn open_state(sealed: &str) -> Option<(Uuid, String)> {
     let opened = secret::open(&Setting::new().jwt_secret, STATE_PURPOSE, sealed).ok()?;
     let (user_id, state) = opened.split_once(':')?;
     Some((user_id.parse().ok()?, state.to_string()))
@@ -74,7 +78,7 @@ pub fn open_token(sealed: &str) -> eyre::Result<String> {
     secret::open(&Setting::new().jwt_secret, TOKEN_PURPOSE, sealed)
 }
 
-pub async fn find_account(context: &Context, user_id: i32) -> Result<DriveAccount, ErrorDTO> {
+pub async fn find_account(context: &Context, user_id: Uuid) -> Result<DriveAccount, ErrorDTO> {
     drive_account_repository::find_by_user(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?
@@ -93,7 +97,7 @@ pub async fn client(
     account: &DriveAccount,
 ) -> eyre::Result<DriveClient> {
     let refresh_token = open_token(&account.refresh_token)?;
-    let access_token = google_drive::refresh_access_token(
+    let access_token = google::drive::refresh_access_token(
         endpoints,
         &credentials.client_id,
         &credentials.client_secret,
@@ -115,6 +119,6 @@ pub fn client_error(context: &Context, error: eyre::Report) -> ErrorDTO {
 }
 
 /// Forgets the connection; copied files stay in the app and on Drive.
-pub async fn disconnect(context: &Context, user_id: i32) -> eyre::Result<()> {
+pub async fn disconnect(context: &Context, user_id: Uuid) -> eyre::Result<()> {
     drive_account_repository::delete_by_user_id(context, user_id).await
 }

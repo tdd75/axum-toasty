@@ -1,5 +1,6 @@
 use axum_toasty::core::{context::Context, db::ordering::SortOrder};
 use axum_toasty::repository::user_repository::{self, UserOrderByField, UserSearchParams};
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -21,7 +22,7 @@ async fn test_find_by_id_success() -> Result<(), eyre::Report> {
         last_name: Some("ById".to_string()),
         display_name: None,
         phone: Some("+11234567890".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -49,7 +50,7 @@ async fn test_find_by_id_not_found() -> Result<(), eyre::Report> {
     let context = Context::builder(test_app.begin_transaction().await).build();
 
     // Test with non-existent ID
-    let result = user_repository::find_by_id(&context, 999999).await?;
+    let result = user_repository::find_by_id(&context, Uuid::from_u128(999999)).await?;
 
     assert!(result.is_none());
 
@@ -74,7 +75,7 @@ async fn test_find_by_email_success() -> Result<(), eyre::Report> {
         last_name: Some("ByEmail".to_string()),
         display_name: None,
         phone: Some("+11234567890".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -126,7 +127,7 @@ async fn test_create_user() -> Result<(), eyre::Report> {
         last_name: Some("User".to_string()),
         display_name: None,
         phone: Some("+11234567890".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -138,7 +139,7 @@ async fn test_create_user() -> Result<(), eyre::Report> {
 
     let created_user = user_repository::create(&context, user_model).await?;
 
-    assert!(created_user.id > 0);
+    assert!(!created_user.id.is_nil());
     assert_eq!(created_user.email, "create_user@example.com");
     assert!(created_user.created_at.is_some());
     assert!(created_user.updated_at.is_some());
@@ -164,7 +165,7 @@ async fn test_delete_user() -> Result<(), eyre::Report> {
         last_name: Some("User".to_string()),
         display_name: None,
         phone: Some("+11234567890".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -206,7 +207,7 @@ async fn test_search_no_filters() -> Result<(), eyre::Report> {
             last_name: Some("Johnson".to_string()),
             display_name: None,
             phone: Some("+11234567890".to_string()),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -227,7 +228,7 @@ async fn test_search_no_filters() -> Result<(), eyre::Report> {
             last_name: Some("Smith".to_string()),
             display_name: None,
             phone: Some("+11234567891".to_string()),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -248,7 +249,7 @@ async fn test_search_no_filters() -> Result<(), eyre::Report> {
             last_name: Some("Brown".to_string()),
             display_name: None,
             phone: Some("+11234567892".to_string()),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -303,7 +304,7 @@ async fn test_search_by_email() -> Result<(), eyre::Report> {
             first_name: Some("Alice".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -324,7 +325,7 @@ async fn test_search_by_email() -> Result<(), eyre::Report> {
             first_name: Some("Bob".to_string()),
             last_name: Some("Smith".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -345,7 +346,7 @@ async fn test_search_by_email() -> Result<(), eyre::Report> {
             first_name: Some("Charlie".to_string()),
             last_name: Some("Brown".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -402,7 +403,7 @@ async fn test_search_by_first_name() -> Result<(), eyre::Report> {
             first_name: Some("Alexander".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -423,7 +424,7 @@ async fn test_search_by_first_name() -> Result<(), eyre::Report> {
             first_name: Some("Alexandra".to_string()),
             last_name: Some("Smith".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -444,7 +445,7 @@ async fn test_search_by_first_name() -> Result<(), eyre::Report> {
             first_name: Some("Bob".to_string()),
             last_name: Some("Brown".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -505,7 +506,7 @@ async fn test_search_by_last_name() -> Result<(), eyre::Report> {
             first_name: Some("Alice".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -526,7 +527,7 @@ async fn test_search_by_last_name() -> Result<(), eyre::Report> {
             first_name: Some("Bob".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -547,7 +548,7 @@ async fn test_search_by_last_name() -> Result<(), eyre::Report> {
             first_name: Some("Charlie".to_string()),
             last_name: Some("Smith".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -608,7 +609,7 @@ async fn test_search_with_multiple_filters() -> Result<(), eyre::Report> {
             first_name: Some("Alice".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -629,7 +630,7 @@ async fn test_search_with_multiple_filters() -> Result<(), eyre::Report> {
             first_name: Some("Alice".to_string()),
             last_name: Some("Smith".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -650,7 +651,7 @@ async fn test_search_with_multiple_filters() -> Result<(), eyre::Report> {
             first_name: Some("Alice".to_string()),
             last_name: Some("Johnson".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -710,7 +711,7 @@ async fn test_search_pagination() -> Result<(), eyre::Report> {
             first_name: Some(format!("User{}", i)),
             last_name: Some("Test".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -833,7 +834,7 @@ async fn test_search_order_by_before_pagination() -> Result<(), eyre::Report> {
             first_name: Some(email_suffix.to_string()),
             last_name: Some("OrderPage".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -920,7 +921,7 @@ async fn test_update_user_all_fields() -> Result<(), eyre::Report> {
         last_name: Some("Name".to_string()),
         display_name: None,
         phone: Some("+11234567890".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -975,7 +976,7 @@ async fn test_update_user_partial_fields() -> Result<(), eyre::Report> {
         last_name: Some("LastName".to_string()),
         display_name: None,
         phone: Some("+11112223333".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -1017,7 +1018,7 @@ async fn test_update_user_not_found() -> Result<(), eyre::Report> {
         disabled_at: None,
         storage_quota_bytes: None,
         avatar: None,
-        id: 999999, // non-existent ID
+        id: Uuid::from_u128(999999), // non-existent ID
         email: "test@example.com".to_string(),
         created_at: None,
         updated_at: None,
@@ -1058,7 +1059,7 @@ async fn test_update_user_no_changes() -> Result<(), eyre::Report> {
         last_name: Some("User".to_string()),
         display_name: None,
         phone: Some("+15551234567".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -1107,7 +1108,7 @@ async fn test_update_user_clear_optional_fields() -> Result<(), eyre::Report> {
         last_name: Some("Fields".to_string()),
         display_name: None,
         phone: Some("+19998887777".to_string()),
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -1153,7 +1154,7 @@ async fn test_search_by_ids() -> Result<(), eyre::Report> {
             first_name: Some(format!("User{}", i)),
             last_name: Some("IdsTest".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1186,7 +1187,7 @@ async fn test_search_by_ids() -> Result<(), eyre::Report> {
     .await?;
 
     assert_eq!(result.len(), 2);
-    let result_ids: Vec<i32> = result.iter().map(|u| u.id).collect();
+    let result_ids: Vec<Uuid> = result.iter().map(|u| u.id).collect();
     assert_eq!(result_ids, vec![created_ids[2], created_ids[0]]);
 
     Ok::<_, eyre::Report>(())
@@ -1209,7 +1210,7 @@ async fn test_search_with_ordering_by_email() -> Result<(), eyre::Report> {
             first_name: Some(name.to_string()),
             last_name: Some("OrderTest".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1263,7 +1264,7 @@ async fn test_search_with_ordering_by_first_name_desc() -> Result<(), eyre::Repo
             first_name: Some(name.to_string()),
             last_name: Some("FnameOrder".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1317,7 +1318,7 @@ async fn test_search_with_ordering_by_last_name() -> Result<(), eyre::Report> {
             first_name: Some("Same".to_string()),
             last_name: Some(lname.to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1371,7 +1372,7 @@ async fn test_search_with_ordering_by_created_at() -> Result<(), eyre::Report> {
             first_name: Some(format!("User{}", i)),
             last_name: Some("CreatedOrder".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1422,7 +1423,7 @@ async fn test_search_with_ordering_by_updated_at() -> Result<(), eyre::Report> {
             first_name: Some(format!("User{}", i)),
             last_name: Some("UpdatedOrder".to_string()),
             display_name: None,
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -1482,7 +1483,7 @@ async fn test_delete_by_id() -> Result<(), eyre::Report> {
         first_name: Some("Delete".to_string()),
         last_name: Some("ById".to_string()),
         display_name: None,
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -1520,7 +1521,7 @@ async fn test_create_and_update_with_user_context() -> Result<(), eyre::Report> 
         first_name: Some("Context".to_string()),
         last_name: Some("Test".to_string()),
         display_name: None,
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,

@@ -1,4 +1,5 @@
 use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 
 use async_trait::async_trait;
 use axum::{
@@ -19,7 +20,7 @@ use axum_toasty::{
     repository::{drive_account_repository, folder_repository, upload_repository, user_repository},
     service::drive_service::{self, Credentials},
     task::drive_task::{DriveTransfer, transfer_drive},
-    util::google_drive::DriveEndpoints,
+    util::google::drive::DriveEndpoints,
 };
 use serde_json::{Value, json};
 
@@ -264,7 +265,7 @@ fn result_of(value: &Value) -> Option<Value> {
     }
 }
 
-async fn files_of(test_app: &TestApp, user_id: i32) -> Vec<Upload> {
+async fn files_of(test_app: &TestApp, user_id: Uuid) -> Vec<Upload> {
     let context = Context::builder(test_app.begin_transaction().await).build();
     upload_repository::find_by_user(&context, user_id)
         .await

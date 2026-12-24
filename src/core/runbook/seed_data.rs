@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting, core::context::Context, model::user::User,
@@ -59,7 +60,7 @@ async fn create_admin_if_not_exists(context: &Context, email: &str) -> eyre::Res
     }
 
     let admin = User {
-        id: 0,
+        id: Uuid::nil(),
         email: crate::service::user_service::normalize_email(email),
         // No password: the owner signs in with Google or sets one through forgot password.
         password: String::new(),

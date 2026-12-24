@@ -21,7 +21,7 @@ use crate::{
 /// Queues a zip of the selected files behind the user's earlier exports; progress streams on `/ws/v1/task/{task_id}/`.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: FileExportDTO,
 ) -> Result<ResponseDTO<FileExportTaskDTO>, ErrorDTO> {
     let mut file_ids = dto.ids;
@@ -38,7 +38,7 @@ pub async fn execute(
                 .find(|folder| folder.id == id)
                 .map(|folder| format!("{}.zip", folder.name));
         }
-        let roots: Vec<i32> = dto
+        let roots: Vec<Uuid> = dto
             .folder_ids
             .into_iter()
             .filter(|id| folders.iter().any(|folder| folder.id == *id))

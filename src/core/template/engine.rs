@@ -1,7 +1,7 @@
 use rust_i18n::t;
 use tera::{Context, Tera};
 
-const APP_NAME: &str = "Antaru";
+const APP_NAME: &str = "Starter";
 const MESSAGE_TEMPLATE: &str = include_str!("email/message.html");
 
 /// One plain email: greeting, a line of text, then an optional code or button.

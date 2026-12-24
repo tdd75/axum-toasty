@@ -1,14 +1,15 @@
 use toasty::Model;
+use uuid::Uuid;
 
 /// A user's Google Drive connection.
 #[derive(Debug, Model, Clone, Default)]
 pub struct DriveAccount {
     #[key]
     #[auto]
-    pub id: i32,
+    pub id: Uuid,
 
     #[unique]
-    pub user_id: i32,
+    pub user_id: Uuid,
 
     pub email: String,
 

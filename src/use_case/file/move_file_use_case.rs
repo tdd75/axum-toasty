@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     constant::UploadKind,
@@ -15,7 +16,7 @@ use crate::{
 /// Moves files and folders into another folder, or to the top level.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: FileMoveDTO,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     folder_service::ensure_target(context, dto.target_id).await?;

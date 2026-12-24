@@ -9,8 +9,9 @@ use crate::{
 };
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
-pub async fn execute(context: &Context, user_id: i32) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
+pub async fn execute(context: &Context, user_id: Uuid) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     let user = user_repository::find_by_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;

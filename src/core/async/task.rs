@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use uuid::Uuid;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -7,15 +8,15 @@ use tracing::{error, info};
 
 use crate::{
     core::r#async::messaging::{MessageProducer, TaskHandler},
-    dto::{drive_dto::DriveDirection, file_dto::CoverScope},
+    dto::drive_dto::DriveDirection,
     service::drive_service,
     task::{
-        auth_task, backup_task, cover_task,
+        auth_task, backup_task,
         drive_task::{self, DriveTransfer},
         file_task, upload_task, user_task,
     },
-    util::{cover_search::CoverSearch, google_drive::DriveEndpoints},
-    util::{mailer::Mailer, storage::Storage},
+    util::google::drive::DriveEndpoints,
+    util::{mail::mailer::Mailer, storage::Storage},
 };
 
 use super::{TaskEvent, progress::ProgressReporter};
@@ -38,7 +39,7 @@ pub enum TaskType {
 
     /// Process user registration
     ProcessUserRegistration {
-        user_id: i32,
+        user_id: Uuid,
         #[serde(default)]
         locale: String,
     },
@@ -50,32 +51,23 @@ pub enum TaskType {
     BackupDatabase,
 
     /// Store a small preview of an uploaded image
-    GenerateThumbnail { upload_id: i32 },
+    GenerateThumbnail { upload_id: Uuid },
 
     /// Copy a folder between the app and Google Drive, reporting progress over WebSocket
     TransferDrive {
         task_id: String,
-        user_id: i32,
+        user_id: Uuid,
         locale: String,
         direction: DriveDirection,
         drive_folder_id: Option<String>,
-        folder_id: Option<i32>,
-    },
-
-    /// Find covers for a user's songs, reporting progress over WebSocket
-    FindCovers {
-        task_id: String,
-        user_id: i32,
-        locale: String,
-        scope: CoverScope,
-        file_ids: Vec<i32>,
+        folder_id: Option<Uuid>,
     },
 
     /// Zip a user's files, reporting progress over WebSocket
     ExportFiles {
         task_id: String,
-        user_id: i32,
-        file_ids: Vec<i32>,
+        user_id: Uuid,
+        file_ids: Vec<Uuid>,
         locale: String,
     },
 }
@@ -212,36 +204,6 @@ impl TaskHandler<TaskType> for ConcreteTaskHandler {
                         drive_folder_id: drive_folder_id.clone(),
                         folder_id: *folder_id,
                     },
-                    locale,
-                )
-                .await
-            }
-
-            TaskType::FindCovers {
-                task_id,
-                user_id,
-                locale,
-                scope,
-                file_ids,
-            } => {
-                let storage = self
-                    .storage
-                    .as_ref()
-                    .ok_or_else(|| eyre::eyre!("Storage not configured"))?;
-                let reporter = ProgressReporter::new(
-                    self.producer.as_ref().as_ref(),
-                    Some(Setting::new().redis_url),
-                    task_id.clone(),
-                    *user_id,
-                );
-                cover_task::find_covers(
-                    self.db.clone(),
-                    storage,
-                    &reporter,
-                    &CoverSearch::default(),
-                    *user_id,
-                    *scope,
-                    file_ids,
                     locale,
                 )
                 .await

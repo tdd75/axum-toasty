@@ -17,7 +17,7 @@ use crate::{
 /// Starts copying a folder between the app and Google Drive; progress streams on `/ws/v1/task/{task_id}/`.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: DriveTransferDTO,
 ) -> Result<ResponseDTO<DriveTransferTaskDTO>, ErrorDTO> {
     drive_service::require_credentials(context)?;

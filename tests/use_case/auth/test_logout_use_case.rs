@@ -5,7 +5,7 @@ mod logout_use_case_tests {
     use axum_toasty::{
         core::context::Context,
         dto::{auth_dto::LoginDTO, user_dto::UserCreateDTO},
-        repository::refresh_token_repository,
+        repository::auth::refresh_token_repository,
         use_case::auth::{login_use_case, logout_use_case},
     };
 

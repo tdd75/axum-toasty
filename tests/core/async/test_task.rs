@@ -1,3 +1,16 @@
+use async_trait::async_trait;
+use axum_toasty::{
+    core::{
+        r#async::{
+            ConcreteTaskHandler, TaskEvent,
+            messaging::{MessageProducer, TaskHandler},
+        },
+        context::Context,
+    },
+    repository::user_repository,
+    util::auth::password::hash_password_string,
+};
+use std::sync::{Arc, Mutex};
 /// Tests for TaskHandler
 ///
 /// This module tests the TaskHandler functionality which is responsible for:
@@ -12,19 +25,7 @@
 ///
 /// Note: ConcreteTaskHandler::new() accepts dependencies directly (db, producer, smtp_client, storage)
 /// which allows for easy testing with mock implementations.
-use async_trait::async_trait;
-use axum_toasty::{
-    core::{
-        r#async::{
-            ConcreteTaskHandler, TaskEvent,
-            messaging::{MessageProducer, TaskHandler},
-        },
-        context::Context,
-    },
-    repository::user_repository,
-    util::password::hash_password_string,
-};
-use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -98,7 +99,7 @@ mod cleanup_expired_token_tests {
     use super::*;
     use axum_toasty::{
         core::r#async::{TaskEvent, TaskType},
-        repository::refresh_token_repository::{self, RefreshTokenSearchParams},
+        repository::auth::refresh_token_repository::{self, RefreshTokenSearchParams},
     };
     use chrono::{Duration, Utc};
     use std::sync::Arc;
@@ -133,7 +134,7 @@ mod cleanup_expired_token_tests {
                 first_name: Some("Test".to_string()),
                 last_name: Some("User".to_string()),
                 display_name: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -148,7 +149,7 @@ mod cleanup_expired_token_tests {
 
             let _: () = context.commit().await?;
 
-            Ok::<i32, eyre::Report>(user.id)
+            Ok::<Uuid, eyre::Report>(user.id)
         }
         .await
         .unwrap();
@@ -158,13 +159,14 @@ mod cleanup_expired_token_tests {
             let context = Context::builder(app.begin_transaction().await).build();
 
             // Create expired token
-            let expired_token = axum_toasty::model::refresh_token::RefreshToken {
+            let expired_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                 user_id,
                 token: "expired_token_123".to_string(),
+                session_id: None,
                 device_info: Some("Test Device".to_string()),
                 ip_address: Some("127.0.0.1".to_string()),
                 expires_at: (Utc::now() - Duration::days(1)).to_rfc3339(),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
 
                 user: toasty::Deferred::default(),
@@ -172,13 +174,14 @@ mod cleanup_expired_token_tests {
             refresh_token_repository::create(&context, expired_token).await?;
 
             // Create valid token
-            let valid_token = axum_toasty::model::refresh_token::RefreshToken {
+            let valid_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                 user_id,
                 token: "valid_token_123".to_string(),
+                session_id: None,
                 device_info: Some("Test Device".to_string()),
                 ip_address: Some("127.0.0.1".to_string()),
                 expires_at: (Utc::now() + Duration::days(7)).to_rfc3339(),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
 
                 user: toasty::Deferred::default(),
@@ -203,13 +206,13 @@ mod cleanup_expired_token_tests {
         let remaining_tokens = async {
             let context = Context::builder(app.begin_transaction().await).build();
 
-            let (tokens, _) = axum_toasty::repository::refresh_token_repository::search(
+            let (tokens, _) = axum_toasty::repository::auth::refresh_token_repository::search(
                 &context,
                 &RefreshTokenSearchParams::default(),
             )
             .await?;
 
-            Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
+            Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(tokens)
         }
         .await
         .unwrap();
@@ -274,7 +277,7 @@ mod process_user_registration_tests {
                 first_name: Some("New".to_string()),
                 last_name: Some("User".to_string()),
                 display_name: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -289,7 +292,7 @@ mod process_user_registration_tests {
 
             let _: () = context.commit().await?;
 
-            Ok::<i32, eyre::Report>(user.id)
+            Ok::<Uuid, eyre::Report>(user.id)
         }
         .await
         .unwrap();
@@ -332,7 +335,7 @@ mod process_user_registration_tests {
 
         // Use a non-existent user ID
         let task_event = TaskEvent::new(TaskType::ProcessUserRegistration {
-            user_id: 99999,
+            user_id: Uuid::from_u128(99999),
             locale: "en".to_string(),
         });
 

@@ -4,6 +4,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use uuid::Uuid;
 
 use futures::{StreamExt, TryStreamExt, stream};
 
@@ -31,7 +32,10 @@ use crate::{
         folder_service, system_config_service,
         upload_service::{self, export_object_key},
     },
-    util::{storage::Storage, thumbnail},
+    util::{
+        media::{storyboard, thumbnail},
+        storage::Storage,
+    },
 };
 
 /// Zips the selected files of a user, reporting progress after each file.
@@ -44,8 +48,8 @@ pub async fn export_files(
     producer: &dyn MessageProducer,
     reporter: &ProgressReporter<'_>,
     task_id: &str,
-    user_id: i32,
-    file_ids: &[i32],
+    user_id: Uuid,
+    file_ids: &[Uuid],
     locale: &str,
 ) -> eyre::Result<()> {
     let turn = export_turn(&db, user_id, task_id).await?;
@@ -106,7 +110,7 @@ enum Turn {
 }
 
 /// Runs when fewer than `export.concurrent_per_user` older exports of the user are still unfinished.
-async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn> {
+async fn export_turn(db: &Db, user_id: Uuid, task_id: &str) -> eyre::Result<Turn> {
     let object_key = export_object_key(user_id, task_id);
     let txn = InstrumentedDb::from(db.clone()).begin_transaction().await?;
     let context = Context::builder(txn).build();
@@ -141,7 +145,7 @@ async fn export_turn(db: &Db, user_id: i32, task_id: &str) -> eyre::Result<Turn>
 async fn cancel_export(
     db: Db,
     reporter: &ProgressReporter<'_>,
-    user_id: i32,
+    user_id: Uuid,
     task_id: &str,
     locale: &str,
 ) -> eyre::Result<()> {
@@ -197,8 +201,8 @@ async fn build_export(
     storage: &Storage,
     reporter: &ProgressReporter<'_>,
     task_id: &str,
-    user_id: i32,
-    file_ids: &[i32],
+    user_id: Uuid,
+    file_ids: &[Uuid],
     locale: &str,
 ) -> eyre::Result<()> {
     reporter
@@ -464,7 +468,7 @@ fn entry_name(folders: &[Folder], file: &Upload, used: &mut HashSet<String>) -> 
     candidate
 }
 
-pub async fn generate_thumbnail(db: Db, storage: &Storage, upload_id: i32) -> eyre::Result<()> {
+pub async fn generate_thumbnail(db: Db, storage: &Storage, upload_id: Uuid) -> eyre::Result<()> {
     let txn = InstrumentedDb::from(db.clone()).begin_transaction().await?;
     let context = Context::builder(txn).build();
     let upload = upload_repository::find_by_id(&context, upload_id).await?;
@@ -472,15 +476,39 @@ pub async fn generate_thumbnail(db: Db, storage: &Storage, upload_id: i32) -> ey
     let Some(upload) = upload else {
         return Ok(());
     };
-    let Some(thumbnail_key) = store_thumbnail(storage, &upload).await? else {
+    let thumbnail_key = store_thumbnail(storage, &upload).await?;
+    let storyboard_key = store_storyboard(storage, &upload).await?;
+    if thumbnail_key.is_none() && storyboard_key.is_none() {
         return Ok(());
-    };
+    }
 
     let txn = InstrumentedDb::from(db).begin_transaction().await?;
     let context = Context::builder(txn).build();
-    upload_repository::update_thumbnail(&context, upload, &thumbnail_key).await?;
+    let mut upload = upload;
+    if let Some(key) = thumbnail_key {
+        upload = upload_repository::update_thumbnail(&context, upload, &key).await?;
+    }
+    if let Some(key) = storyboard_key {
+        upload_repository::update_storyboard(&context, upload, &key).await?;
+    }
     context.commit().await?;
     Ok(())
+}
+
+/// Renders and uploads a video's storyboard, returning its key when the file has one.
+pub async fn store_storyboard(storage: &Storage, upload: &Upload) -> eyre::Result<Option<String>> {
+    if !storyboard::supports(&upload.content_type) {
+        return Ok(None);
+    }
+    let url = storage
+        .presign_preview(&upload.object_key, None, Duration::from_secs(60 * 60))
+        .await?;
+    let Some(grid) = storyboard::render(&url).await? else {
+        return Ok(None);
+    };
+    let key = storyboard::key(&upload.object_key);
+    storage.write(&key, grid, "image/jpeg").await?;
+    Ok(Some(key))
 }
 
 /// Renders and uploads the thumbnail, returning its key when the file has one.

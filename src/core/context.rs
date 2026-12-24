@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use uuid::Uuid;
 
 use crate::core::r#async::messaging::MessageProducer;
 use crate::core::db::instrumented::InstrumentedTransaction;
@@ -8,6 +9,7 @@ use crate::util::storage::Storage;
 pub struct ContextBuilder {
     txn_inner: InstrumentedTransaction,
     user: Option<User>,
+    session_id: Option<Uuid>,
     producer: Option<Arc<Box<dyn MessageProducer>>>,
     storage: Option<Storage>,
     locale: Option<String>,
@@ -16,6 +18,11 @@ pub struct ContextBuilder {
 impl ContextBuilder {
     pub fn user(mut self, user: User) -> Self {
         self.user = Some(user);
+        self
+    }
+
+    pub fn session_id(mut self, session_id: Uuid) -> Self {
+        self.session_id = Some(session_id);
         self
     }
 
@@ -38,6 +45,7 @@ impl ContextBuilder {
         Context {
             txn_inner: self.txn_inner,
             user: self.user,
+            session_id: self.session_id,
             producer: self.producer,
             storage: self.storage,
             locale: self.locale.unwrap_or_else(|| "en".to_string()),
@@ -49,6 +57,8 @@ impl ContextBuilder {
 pub struct Context {
     txn_inner: InstrumentedTransaction,
     pub user: Option<User>,
+    /// The sign-in the request's access token belongs to.
+    pub session_id: Option<Uuid>,
     pub producer: Option<Arc<Box<dyn MessageProducer>>>,
     pub storage: Option<Storage>,
     pub locale: String,
@@ -59,6 +69,7 @@ impl Context {
         ContextBuilder {
             txn_inner: txn,
             user: None,
+            session_id: None,
             producer: None,
             storage: None,
             locale: None,

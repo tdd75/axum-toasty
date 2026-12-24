@@ -6,7 +6,7 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::passkey_dto::PasskeyLoginOptionsDTO,
-    service::passkey_service,
+    service::auth::passkey_service,
 };
 
 pub async fn execute(context: &Context) -> Result<ResponseDTO<PasskeyLoginOptionsDTO>, ErrorDTO> {

@@ -33,7 +33,7 @@ services:
     image: nginx:1.30
     restart: unless-stopped
     labels:
-      - edge
+      - edge=${STACK_NAME:-starter}
     environment:
       - PUBLIC_HOST=${PUBLIC_HOST:?set PUBLIC_HOST in the env file}
       - BACKEND_UPSTREAM=axum:8000
@@ -99,4 +99,5 @@ services:
 
 networks:
   web:
+    name: ${STACK_NAME:-starter}-web
     external: true

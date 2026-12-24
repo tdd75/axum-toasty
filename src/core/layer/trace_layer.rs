@@ -11,7 +11,7 @@ use tracing::{Level, Span, field::Empty};
 
 // A no-op until telemetry installs a meter provider.
 static REQUEST_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
-    opentelemetry::global::meter("axum-toasty")
+    opentelemetry::global::meter("axum_toasty")
         .f64_histogram("http.server.request.duration")
         .with_unit("s")
         // The SDK defaults are sized for milliseconds.

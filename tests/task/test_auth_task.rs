@@ -4,12 +4,13 @@ mod auth_task_tests {
     use axum_toasty::{
         core::context::Context,
         repository::{
-            refresh_token_repository::{self, RefreshTokenSearchParams},
+            auth::refresh_token_repository::{self, RefreshTokenSearchParams},
             user_repository,
         },
         task::auth_task::clean_expired_tokens,
     };
     use chrono::{DateTime, Duration, Utc};
+    use uuid::Uuid;
 
     #[tokio::test]
     async fn test_clean_expired_tokens_success() -> Result<(), eyre::Report> {
@@ -32,7 +33,7 @@ mod auth_task_tests {
                 last_name: Some("Tokens".to_string()),
                 display_name: None,
                 phone: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -46,13 +47,14 @@ mod auth_task_tests {
             // Create expired and valid tokens
             for i in 1..=3 {
                 // Expired tokens
-                let expired_token = axum_toasty::model::refresh_token::RefreshToken {
+                let expired_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("expired_token_{}", i),
+                    session_id: None,
                     device_info: Some(format!("Expired Device {}", i)),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() - Duration::hours(i as i64)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -60,13 +62,14 @@ mod auth_task_tests {
                 refresh_token_repository::create(&context, expired_token).await?;
 
                 // Valid tokens
-                let valid_token = axum_toasty::model::refresh_token::RefreshToken {
+                let valid_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("valid_token_{}", i),
+                    session_id: None,
                     device_info: Some(format!("Valid Device {}", i)),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() + Duration::hours(24)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -107,7 +110,7 @@ mod auth_task_tests {
 
         // Verify only valid tokens remain
         let remaining_tokens: Result<
-            Vec<axum_toasty::model::refresh_token::RefreshToken>,
+            Vec<axum_toasty::model::auth::refresh_token::RefreshToken>,
             eyre::Report,
         > = async {
             let context = Context::builder(test_app.begin_transaction().await).build();
@@ -124,7 +127,7 @@ mod auth_task_tests {
             )
             .await?;
 
-            Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
+            Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(tokens)
         }
         .await;
         assert_eq!(remaining_tokens.as_ref().unwrap().len(), 3); // Only valid tokens should remain
@@ -160,7 +163,7 @@ mod auth_task_tests {
                 last_name: Some("Expired".to_string()),
                 display_name: None,
                 phone: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -173,13 +176,14 @@ mod auth_task_tests {
 
             // Create only valid tokens
             for i in 1..=3 {
-                let valid_token = axum_toasty::model::refresh_token::RefreshToken {
+                let valid_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("valid_only_token_{}", i),
+                    session_id: None,
                     device_info: Some(format!("Device {}", i)),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() + Duration::hours(24)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -199,7 +203,7 @@ mod auth_task_tests {
 
         // Verify all tokens still exist
         let remaining_tokens: Result<
-            Vec<axum_toasty::model::refresh_token::RefreshToken>,
+            Vec<axum_toasty::model::auth::refresh_token::RefreshToken>,
             eyre::Report,
         > = async {
             let context = Context::builder(test_app.begin_transaction().await).build();
@@ -216,7 +220,7 @@ mod auth_task_tests {
             )
             .await?;
 
-            Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
+            Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(tokens)
         }
         .await;
         assert_eq!(remaining_tokens.as_ref().unwrap().len(), 3);
@@ -233,18 +237,18 @@ mod auth_task_tests {
         assert!(result.is_ok());
 
         // Verify no tokens exist
-        let tokens: Result<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report> =
-            async {
-                let context = Context::builder(test_app.begin_transaction().await).build();
-                let (tokens, _) = refresh_token_repository::search(
-                    &context,
-                    &RefreshTokenSearchParams::default(),
-                )
-                .await?;
+        let tokens: Result<
+            Vec<axum_toasty::model::auth::refresh_token::RefreshToken>,
+            eyre::Report,
+        > = async {
+            let context = Context::builder(test_app.begin_transaction().await).build();
+            let (tokens, _) =
+                refresh_token_repository::search(&context, &RefreshTokenSearchParams::default())
+                    .await?;
 
-                Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
-            }
-            .await;
+            Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(tokens)
+        }
+        .await;
         assert_eq!(tokens.unwrap().len(), 0);
 
         Ok::<_, eyre::Report>(())
@@ -271,7 +275,7 @@ mod auth_task_tests {
                 last_name: Some("Test".to_string()),
                 display_name: None,
                 phone: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -285,13 +289,14 @@ mod auth_task_tests {
             // Create a large number of expired tokens to test batch processing
             for i in 1..=150 {
                 // More than BATCH_SIZE (100) to test batch processing
-                let expired_token = axum_toasty::model::refresh_token::RefreshToken {
+                let expired_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("batch_expired_token_{:03}", i),
+                    session_id: None,
                     device_info: Some(format!("Batch Device {}", i)),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() - Duration::minutes(i as i64)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -378,7 +383,7 @@ mod auth_task_tests {
                     last_name: Some("Mixed".to_string()),
                     display_name: None,
                     phone: None,
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
                     updated_at: None,
                     created_user_id: None,
@@ -391,13 +396,14 @@ mod auth_task_tests {
                 user_ids.push(created_user.id);
 
                 // Expired token
-                let expired_token = axum_toasty::model::refresh_token::RefreshToken {
+                let expired_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("mixed_expired_token_user_{}", i),
+                    session_id: None,
                     device_info: Some("Expired Device".to_string()),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() - Duration::hours(1)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -405,13 +411,14 @@ mod auth_task_tests {
                 refresh_token_repository::create(&context, expired_token).await?;
 
                 // Valid token
-                let valid_token = axum_toasty::model::refresh_token::RefreshToken {
+                let valid_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                     user_id: created_user.id,
                     token: format!("mixed_valid_token_user_{}", i),
+                    session_id: None,
                     device_info: Some("Valid Device".to_string()),
                     ip_address: Some("192.168.1.1".to_string()),
                     expires_at: (Utc::now() + Duration::hours(24)).to_rfc3339(),
-                    id: 0,
+                    id: Uuid::nil(),
                     created_at: None,
 
                     user: toasty::Deferred::default(),
@@ -421,7 +428,7 @@ mod auth_task_tests {
 
             let _: () = context.commit().await?;
 
-            Ok::<Vec<i32>, eyre::Report>(user_ids)
+            Ok::<Vec<Uuid>, eyre::Report>(user_ids)
         }
         .await;
 
@@ -447,7 +454,9 @@ mod auth_task_tests {
                 )
                 .await?;
 
-                Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
+                Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(
+                    tokens,
+                )
             }
             .await?;
             assert_eq!(remaining_tokens.len(), 1);
@@ -478,7 +487,7 @@ mod auth_task_tests {
                 last_name: Some("Case".to_string()),
                 display_name: None,
                 phone: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -490,13 +499,14 @@ mod auth_task_tests {
             let created_user = user_repository::create(&context, user_model).await?;
 
             // Create token that just expired (1 second ago)
-            let just_expired_token = axum_toasty::model::refresh_token::RefreshToken {
+            let just_expired_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                 user_id: created_user.id,
                 token: "just_expired_token".to_string(),
+                session_id: None,
                 device_info: Some("Just Expired Device".to_string()),
                 ip_address: Some("192.168.1.1".to_string()),
                 expires_at: (Utc::now() - Duration::seconds(1)).to_rfc3339(),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
 
                 user: toasty::Deferred::default(),
@@ -504,13 +514,14 @@ mod auth_task_tests {
             refresh_token_repository::create(&context, just_expired_token).await?;
 
             // Create token that just expires in the future (1 second)
-            let just_valid_token = axum_toasty::model::refresh_token::RefreshToken {
+            let just_valid_token = axum_toasty::model::auth::refresh_token::RefreshToken {
                 user_id: created_user.id,
                 token: "just_valid_token".to_string(),
+                session_id: None,
                 device_info: Some("Just Valid Device".to_string()),
                 ip_address: Some("192.168.1.1".to_string()),
                 expires_at: (Utc::now() + Duration::seconds(1)).to_rfc3339(),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
 
                 user: toasty::Deferred::default(),
@@ -529,7 +540,7 @@ mod auth_task_tests {
 
         // Verify only the just_valid_token remains
         let remaining_tokens: Result<
-            Vec<axum_toasty::model::refresh_token::RefreshToken>,
+            Vec<axum_toasty::model::auth::refresh_token::RefreshToken>,
             eyre::Report,
         > = async {
             let context = Context::builder(test_app.begin_transaction().await).build();
@@ -546,7 +557,7 @@ mod auth_task_tests {
             )
             .await?;
 
-            Ok::<Vec<axum_toasty::model::refresh_token::RefreshToken>, eyre::Report>(tokens)
+            Ok::<Vec<axum_toasty::model::auth::refresh_token::RefreshToken>, eyre::Report>(tokens)
         }
         .await;
         assert_eq!(remaining_tokens.as_ref().unwrap().len(), 1);

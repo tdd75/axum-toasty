@@ -15,6 +15,7 @@ use axum::extract::ws::WebSocket;
 #[allow(unused_imports)]
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 pub async fn execute(
     mut socket: WebSocket,
@@ -68,7 +69,7 @@ pub async fn fetch_user_data(
     user_id: Utf8Bytes,
     locale: String,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
-    let user_id: i32 = match user_id.parse() {
+    let user_id: Uuid = match user_id.parse() {
         Ok(id) => id,
         Err(_) => {
             return Err(ErrorDTO::new(

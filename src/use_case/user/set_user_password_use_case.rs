@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -7,14 +8,14 @@ use crate::{
     },
     dto::user_dto::{UserDTO, UserPasswordDTO},
     repository::user_repository,
-    service::{auth_service, user_service},
-    util::password,
+    service::{auth::session_service, user_service},
+    util::auth::password,
 };
 
 /// Sets a new password and signs the user out everywhere.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: UserPasswordDTO,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     let mut user = user_service::read(context, user_id).await?;
@@ -26,7 +27,7 @@ pub async fn execute(
     let user = user_repository::update(context, user)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
-    auth_service::revoke_sessions(context, user.id).await?;
+    session_service::revoke_sessions(context, user.id).await?;
     Ok(ResponseDTO::new(
         StatusCode::OK,
         user_service::admin_dto(context, &user).await?,

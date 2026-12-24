@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     constant::UploadKind,
@@ -10,12 +11,10 @@ use crate::{
     service::upload_service,
 };
 
-pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<()>, ErrorDTO> {
+pub async fn execute(context: &Context, id: Uuid) -> Result<ResponseDTO<()>, ErrorDTO> {
     let upload = upload_service::find_attached(context, id, UploadKind::File).await?;
     let storage = upload_service::storage(context)?;
-    let object_keys: Vec<String> = std::iter::once(upload.object_key.clone())
-        .chain(upload.thumbnail_key.clone())
-        .collect();
+    let object_keys: Vec<String> = upload_service::stored_keys(upload.clone()).collect();
 
     upload_repository::delete(context, upload)
         .await

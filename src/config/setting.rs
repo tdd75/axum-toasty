@@ -4,7 +4,7 @@ use strum::{AsRefStr, VariantNames};
 
 use crate::{
     core::r#async::messaging::{ConsumerConfig, ProducerConfig},
-    util::{
+    util::mail::{
         mailer::Mailer,
         resend::ResendClient,
         smtp::{SmtpClient, SmtpConfig},

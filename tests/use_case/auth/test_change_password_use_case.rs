@@ -7,7 +7,7 @@ mod change_password_use_case_tests {
         dto::{auth_dto::ChangePasswordDTO, user_dto::UserCreateDTO},
         repository::user_repository,
         use_case::{auth::change_password_use_case, user::create_user_use_case},
-        util::password::verify_password,
+        util::auth::password::verify_password,
     };
 
     #[tokio::test]

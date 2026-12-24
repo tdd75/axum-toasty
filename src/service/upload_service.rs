@@ -1,4 +1,5 @@
 use std::time::Duration;
+use uuid::Uuid;
 
 use axum::http::StatusCode;
 use rust_i18n::t;
@@ -67,7 +68,7 @@ pub fn validate(
 /// Marks the current user's pending upload as used and returns it.
 pub async fn attach(
     context: &Context,
-    upload_id: i32,
+    upload_id: Uuid,
     kind: UploadKind,
 ) -> Result<Upload, ErrorDTO> {
     let locale = context.locale.as_str();
@@ -116,7 +117,7 @@ pub async fn attach(
 /// Finds an attached upload of the given kind owned by the current user.
 pub async fn find_attached(
     context: &Context,
-    upload_id: i32,
+    upload_id: Uuid,
     kind: UploadKind,
 ) -> Result<Upload, ErrorDTO> {
     let user_id = context.user.as_ref().map(|user| user.id);
@@ -221,18 +222,20 @@ pub async fn file_dto(context: &Context, upload: Upload) -> Result<FileDTO, Erro
         .presign_preview(&upload.object_key, None, expires)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
-    let thumbnail_url = match &upload.thumbnail_key {
-        Some(key) => Some(
-            storage
-                .presign_preview(key, None, expires)
-                .await
-                .map_err(ErrorDTO::map_internal_error)?,
-        ),
-        None => None,
+    let presign = async |key: &Option<String>| match key {
+        Some(key) => storage
+            .presign_preview(key, None, expires)
+            .await
+            .map(Some)
+            .map_err(ErrorDTO::map_internal_error),
+        None => Ok(None),
     };
+    let thumbnail_url = presign(&upload.thumbnail_key).await?;
+    let storyboard_url = presign(&upload.storyboard_key).await?;
     Ok(FileDTO {
         preview_url: Some(preview_url),
         thumbnail_url,
+        storyboard_url,
         ..FileDTO::from(upload)
     })
 }
@@ -265,14 +268,20 @@ pub async fn delete_files(context: &Context, uploads: Vec<Upload>) -> Result<(),
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     let storage = storage(context)?;
-    let keys = uploads
-        .into_iter()
-        .flat_map(|upload| std::iter::once(upload.object_key).chain(upload.thumbnail_key));
-    storage.delete_many(keys).await;
+    storage
+        .delete_many(uploads.into_iter().flat_map(stored_keys))
+        .await;
     Ok(())
 }
 
-pub fn export_object_key(user_id: i32, task_id: &str) -> String {
+/// Every object stored for an upload: the file itself and the images made from it.
+pub fn stored_keys(upload: Upload) -> impl Iterator<Item = String> {
+    std::iter::once(upload.object_key)
+        .chain(upload.thumbnail_key)
+        .chain(upload.storyboard_key)
+}
+
+pub fn export_object_key(user_id: Uuid, task_id: &str) -> String {
     format!("{UPLOAD_KIND_EXPORT}/{user_id}/{task_id}.zip")
 }
 

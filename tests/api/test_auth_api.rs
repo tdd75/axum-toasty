@@ -268,9 +268,10 @@ mod change_password_tests {
         .await
         .unwrap();
         context.commit().await.unwrap();
-        let (access, _) = axum_toasty::service::auth_service::generate_token_pair(user.id, true)
-            .await
-            .unwrap();
+        let (access, _) =
+            axum_toasty::service::auth::session_service::generate_token_pair(user.id, true)
+                .await
+                .unwrap();
         let base = test_app.base_url.as_str();
 
         let profile = client
@@ -1023,27 +1024,28 @@ mod reset_password_tests {
     use axum::http::StatusCode;
     use reqwest::Client;
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::app::TestApp;
     use axum_toasty::{
-        core::context::Context, dto::user_dto::UserCreateDTO, model::password_reset_token,
-        repository::password_reset_repository,
+        core::context::Context, dto::user_dto::UserCreateDTO, model::auth::password_reset_token,
+        repository::auth::password_reset_repository,
     };
     use chrono::{Duration, Utc};
 
     // Helper function to create password reset token
     async fn create_reset_token(
         context: &Context,
-        user_id: i32,
+        user_id: Uuid,
         otp: &str,
     ) -> password_reset_token::PasswordResetToken {
         let expires_at = Utc::now() + Duration::minutes(15);
-        let reset_token = axum_toasty::model::password_reset_token::PasswordResetToken {
+        let reset_token = axum_toasty::model::auth::password_reset_token::PasswordResetToken {
             user_id,
             token: otp.to_string(),
             retry_count: 0,
             expires_at: expires_at.to_rfc3339(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             user: toasty::Deferred::default(),
         };
@@ -1256,9 +1258,12 @@ mod reset_password_tests {
             use chrono::{Duration, Utc};
             let mut active_token = token;
             active_token.expires_at = (Utc::now() - Duration::minutes(1)).to_rfc3339();
-            axum_toasty::repository::password_reset_repository::update(&context, active_token)
-                .await
-                .unwrap();
+            axum_toasty::repository::auth::password_reset_repository::update(
+                &context,
+                active_token,
+            )
+            .await
+            .unwrap();
 
             let _: () = context.commit().await?;
 
@@ -1458,6 +1463,73 @@ mod google_login_tests {
         }
     }
 
+    async fn callback_page(test_app: &TestApp, redirect_cookie: &str) -> String {
+        let state = start(test_app).await;
+        client()
+            .get(format!(
+                "http://{}/api/v1/auth/google/callback/?code=code&state={state}",
+                test_app.base_url
+            ))
+            .header(
+                "cookie",
+                format!("google_oauth_state={state}; google_oauth_redirect={redirect_cookie}"),
+            )
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_google_callback_returns_to_the_requested_page() {
+        let test_app = TestApp::spawn_app().await;
+        let page = callback_page(&test_app, "/admin/users?q=a").await;
+        assert!(page.contains(r#"location.replace("/admin/users?q=a")"#));
+
+        for unsafe_path in [
+            "//evil.com",
+            "https://evil.com",
+            "/\\evil.com",
+            "/\"</script>",
+        ] {
+            let page = callback_page(&test_app, unsafe_path).await;
+            assert!(page.contains(r#"location.replace("/")"#), "{unsafe_path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn test_google_login_keeps_a_safe_redirect() {
+        let test_app = TestApp::spawn_app().await;
+        let response = client()
+            .get(format!(
+                "http://{}/api/v1/auth/google/?redirect_to=%2Fadmin",
+                test_app.base_url
+            ))
+            .send()
+            .await
+            .unwrap();
+        let cookies: Vec<_> = response
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .map(|value| value.to_str().unwrap().to_string())
+            .collect();
+        if Setting::new().google_client_id.is_some() {
+            assert!(
+                cookies
+                    .iter()
+                    .any(|c| c.starts_with("google_oauth_redirect=/admin;"))
+            );
+        } else {
+            assert_eq!(
+                response.headers()["location"],
+                "/auth/login?error=google_unavailable&redirectTo=%2Fadmin"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn test_google_callback_rejects_wrong_state() {
         let test_app = TestApp::spawn_app().await;
@@ -1487,8 +1559,8 @@ mod session_security_tests {
     use crate::setup::app::TestApp;
     use axum_toasty::{
         core::context::Context,
-        model::password_reset_token::PasswordResetToken,
-        repository::{password_reset_repository, user_repository},
+        model::auth::password_reset_token::PasswordResetToken,
+        repository::{auth::password_reset_repository, user_repository},
     };
 
     /// Registers a user and returns its (access, refresh) tokens.
@@ -1607,14 +1679,15 @@ mod verify_code_tests {
     use axum::http::StatusCode;
     use axum_toasty::{
         core::context::Context,
-        repository::{email_verify_code_repository, user_repository},
+        repository::{auth::email_verify_code_repository, user_repository},
     };
     use reqwest::Client;
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::app::TestApp;
 
-    async fn register(test_app: &TestApp, email: &str) -> i32 {
+    async fn register(test_app: &TestApp, email: &str) -> Uuid {
         let response = Client::new()
             .post(format!(
                 "http://{}/api/v1/auth/register/",
@@ -1633,7 +1706,7 @@ mod verify_code_tests {
             .id
     }
 
-    async fn stored_code(test_app: &TestApp, user_id: i32) -> Option<(String, i32)> {
+    async fn stored_code(test_app: &TestApp, user_id: Uuid) -> Option<(String, i32)> {
         let context = Context::builder(test_app.begin_transaction().await).build();
         email_verify_code_repository::find_by_user_id(&context, user_id)
             .await

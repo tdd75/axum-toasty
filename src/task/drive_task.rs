@@ -28,7 +28,7 @@ use crate::{
         upload_service,
     },
     util::{
-        google_drive::{AccessRevoked, DriveClient, DriveEndpoints, DriveFile},
+        google::drive::{AccessRevoked, DriveClient, DriveEndpoints, DriveFile},
         storage::Storage,
     },
 };
@@ -37,12 +37,12 @@ const DRIVE_ROOT: &str = "root";
 
 /// What to copy: one folder, with everything inside it, into a folder on the other side.
 pub struct DriveTransfer {
-    pub user_id: i32,
+    pub user_id: Uuid,
     pub direction: DriveDirection,
     /// My Drive when absent.
     pub drive_folder_id: Option<String>,
     /// The app's top level when absent.
-    pub folder_id: Option<i32>,
+    pub folder_id: Option<Uuid>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -183,7 +183,7 @@ impl<'a> Copier<'a> {
         reporter: &'a ProgressReporter<'a>,
         endpoints: &DriveEndpoints,
         credentials: &Credentials,
-        user_id: i32,
+        user_id: Uuid,
         locale: &'a str,
     ) -> eyre::Result<Self> {
         let context =
@@ -222,7 +222,7 @@ impl<'a> Copier<'a> {
     async fn copy_from_drive(
         &mut self,
         source: Option<String>,
-        target: Option<i32>,
+        target: Option<Uuid>,
     ) -> eyre::Result<()> {
         self.check_local_folder(target)?;
         let mut queue = VecDeque::new();
@@ -250,7 +250,7 @@ impl<'a> Copier<'a> {
 
     async fn copy_to_drive(
         &mut self,
-        source: Option<i32>,
+        source: Option<Uuid>,
         target: Option<String>,
     ) -> eyre::Result<()> {
         let target = match target.filter(|id| id != DRIVE_ROOT) {
@@ -308,7 +308,7 @@ impl<'a> Copier<'a> {
         Ok(())
     }
 
-    fn check_local_folder(&self, id: Option<i32>) -> eyre::Result<()> {
+    fn check_local_folder(&self, id: Option<Uuid>) -> eyre::Result<()> {
         match id {
             Some(id) if !self.folders.iter().any(|folder| folder.id == id) => {
                 Err(eyre::Report::new(FolderMissing))
@@ -326,7 +326,7 @@ impl<'a> Copier<'a> {
     }
 
     /// The app folder with this name under `parent`, created when missing.
-    async fn local_folder(&mut self, name: &str, parent: Option<i32>) -> eyre::Result<i32> {
+    async fn local_folder(&mut self, name: &str, parent: Option<Uuid>) -> eyre::Result<Uuid> {
         if let Some(folder) = self
             .folders
             .iter()
@@ -367,7 +367,7 @@ impl<'a> Copier<'a> {
         Ok(self.client.create_folder(name, parent).await?.id)
     }
 
-    async fn download(&mut self, item: &DriveFile, parent: Option<i32>) -> eyre::Result<()> {
+    async fn download(&mut self, item: &DriveFile, parent: Option<Uuid>) -> eyre::Result<()> {
         self.reporter.ensure_running().await?;
         let size = item.size_bytes();
         if self.files.iter().any(|upload| {
@@ -507,7 +507,7 @@ impl<'a> Copier<'a> {
     }
 
     // Thumbnails are optional, so a failed publish only skips them.
-    async fn queue_thumbnail(&self, upload_id: i32) {
+    async fn queue_thumbnail(&self, upload_id: Uuid) {
         if let Err(error) = publish_task(
             self.producer,
             TaskType::GenerateThumbnail { upload_id },

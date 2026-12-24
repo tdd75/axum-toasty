@@ -3,6 +3,7 @@ use axum_toasty::{
     core::{context::Context, runbook},
     model::user::User,
 };
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -50,7 +51,7 @@ async fn seed_data_preserves_existing_admin() {
             email: "owner@example.com".to_string(),
             password: "existing_hash".to_string(),
             first_name: Some("Existing".to_string()),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,

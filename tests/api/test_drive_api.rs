@@ -61,6 +61,7 @@ mod connected {
     };
     use reqwest::{Client, StatusCode, redirect::Policy};
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::{
         app::TestApp,
@@ -76,7 +77,7 @@ mod connected {
         format!("http://{}/api/v1{path}", test_app.base_url)
     }
 
-    async fn setup() -> (TestApp, String, i32) {
+    async fn setup() -> (TestApp, String, Uuid) {
         let test_app = TestApp::spawn_app().await;
         let mut context = Context::builder(test_app.begin_transaction().await).build();
         let (token, _) = login_normal_user(&mut context).await;
@@ -162,7 +163,7 @@ mod connected {
         let missing_folder = client()
             .post(url(&test_app, "/drive/transfer/"))
             .bearer_auth(&token)
-            .json(&json!({ "direction": "to_drive", "folder_id": 999 }))
+            .json(&json!({ "direction": "to_drive", "folder_id": Uuid::now_v7() }))
             .send()
             .await
             .unwrap();

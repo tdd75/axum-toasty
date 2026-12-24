@@ -1,17 +1,18 @@
 use toasty::Model;
+use uuid::Uuid;
 
 #[derive(Debug, Model, Clone, Default)]
 pub struct Folder {
     #[key]
     #[auto]
-    pub id: i32,
+    pub id: Uuid,
 
     #[index]
-    pub user_id: i32,
+    pub user_id: Uuid,
 
     /// `None` for folders at the top level.
     #[index]
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Uuid>,
 
     pub name: String,
 

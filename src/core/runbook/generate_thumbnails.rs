@@ -6,7 +6,10 @@ use crate::{
     core::context::Context,
     repository::upload_repository,
     task::file_task,
-    util::{storage::Storage, thumbnail},
+    util::{
+        media::{storyboard, thumbnail},
+        storage::Storage,
+    },
 };
 
 use super::{Runbook, RunbookError, RunbookExecutionResult, RunbookMetadata};
@@ -20,7 +23,7 @@ impl Runbook for GenerateThumbnails {
     fn metadata(&self) -> RunbookMetadata {
         RunbookMetadata {
             name: RUNBOOK_NAME,
-            description: "Create missing thumbnails for stored images and EPUB books",
+            description: "Create missing thumbnails for stored images and EPUB books, and storyboards for videos",
             usage: "runbook run generate-thumbnails",
         }
     }
@@ -71,8 +74,29 @@ async fn generate_thumbnails(
         }
     }
 
+    let uploads =
+        upload_repository::find_attached_without_storyboard(context, UploadKind::File.as_ref())
+            .await
+            .map_err(RunbookError::internal_error)?;
+    let mut storyboards = 0;
+    for upload in uploads {
+        if !storyboard::supports(&upload.content_type) {
+            continue;
+        }
+        match file_task::store_storyboard(storage, &upload).await {
+            Ok(Some(key)) => {
+                upload_repository::update_storyboard(context, upload, &key)
+                    .await
+                    .map_err(RunbookError::internal_error)?;
+                storyboards += 1;
+            }
+            Ok(None) => {}
+            Err(error) => tracing::warn!("Storyboard failed for upload {}: {}", upload.id, error),
+        }
+    }
+
     Ok(RunbookExecutionResult::new(
         RUNBOOK_NAME,
-        format!("Created {created} thumbnail(s)"),
+        format!("Created {created} thumbnail(s) and {storyboards} storyboard(s)"),
     ))
 }

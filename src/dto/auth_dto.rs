@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::model::user::User;
 
@@ -81,7 +82,7 @@ pub struct ResetPasswordDTO {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct ProfileDTO {
-    pub id: i32,
+    pub id: Uuid,
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
@@ -125,5 +126,5 @@ pub struct UpdateProfileDTO {
     pub display_name: Option<String>,
     pub phone: Option<String>,
     /// Pending upload of kind `avatar`; `null` removes the avatar.
-    pub avatar_upload_id: Option<i32>,
+    pub avatar_upload_id: Option<Uuid>,
 }

@@ -1,6 +1,7 @@
 #[allow(unused_imports)]
 use axum::http::StatusCode;
 use axum::{Extension, Json, extract::Path};
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -32,13 +33,13 @@ pub async fn presign_upload(
     path = "/api/v1/upload/{id}/",
     tags = ["Upload"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn cancel_upload(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     cancel_upload_use_case::execute(&context, current_user.id, id).await
 }

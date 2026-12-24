@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use tokio::sync::{RwLock, mpsc};
+use uuid::Uuid;
 
 /// Message structure for broadcasting
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,7 +23,7 @@ fn get_registry() -> &'static WebSocketRegistry {
     WEBSOCKET_REGISTRY.get_or_init(|| Arc::new(RwLock::new(HashMap::new())))
 }
 
-fn user_registry_key(user_id: i32) -> String {
+fn user_registry_key(user_id: Uuid) -> String {
     format!("user-{}", user_id)
 }
 
@@ -88,17 +89,17 @@ pub async fn broadcast_to_all(message: BroadcastMessage) {
 
 // Backward compatibility: user_id based functions
 /// Register a websocket connection for a user (backward compatibility)
-pub async fn register_user_websocket(user_id: i32, tx: mpsc::UnboundedSender<Message>) {
+pub async fn register_user_websocket(user_id: Uuid, tx: mpsc::UnboundedSender<Message>) {
     register_task_websocket(user_registry_key(user_id), tx).await;
 }
 
 /// Unregister a websocket connection for a user (backward compatibility)
-pub async fn unregister_user_websocket(user_id: i32) {
+pub async fn unregister_user_websocket(user_id: Uuid) {
     unregister_task_websocket(user_registry_key(user_id)).await;
 }
 
 /// Broadcast a message to a specific user (backward compatibility)
-pub async fn broadcast_to_user(user_id: i32, message: BroadcastMessage) {
+pub async fn broadcast_to_user(user_id: Uuid, message: BroadcastMessage) {
     broadcast_to_task(&user_registry_key(user_id), message).await;
 }
 

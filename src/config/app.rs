@@ -43,7 +43,7 @@ pub struct App {
 }
 
 pub fn render_startup_banner(server_url: &str) -> String {
-    let title = "Axum Toasty Server Started";
+    let title = "Starter Server Started";
     let entries = [
         ("Server URL", server_url.to_string()),
         ("Swagger UI", format!("{}{}", server_url, SWAGGER_UI_PATH)),

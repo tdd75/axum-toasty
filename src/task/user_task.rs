@@ -1,5 +1,6 @@
 use rust_i18n::t;
 use toasty::Db;
+use uuid::Uuid;
 
 use crate::{
     config::setting::{MessageType, Setting},
@@ -16,7 +17,7 @@ use crate::{
 pub async fn send_welcome_email(
     db: Db,
     producer: &dyn MessageProducer,
-    user_id: i32,
+    user_id: Uuid,
     locale: &str,
 ) -> eyre::Result<()> {
     let txn = InstrumentedDb::from(db).begin_transaction().await?;

@@ -50,7 +50,7 @@ fn renders_startup_banner_as_complete_block() {
 
     assert!(banner.starts_with('\n'));
     assert!(banner.ends_with("\n\n"));
-    assert!(banner.contains("Axum Toasty Server Started"));
+    assert!(banner.contains("Starter Server Started"));
     assert!(banner.contains("Server URL"));
     assert!(banner.contains("Swagger UI"));
     assert!(banner.contains("OpenAPI JSON"));

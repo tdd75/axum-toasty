@@ -1,5 +1,6 @@
 use eyre::Result;
 use toasty::stmt::{List, Query};
+use uuid::Uuid;
 
 use crate::core::context::Context;
 use crate::model::folder::Folder;
@@ -16,7 +17,7 @@ pub async fn create(context: &Context, folder: Folder) -> Result<Folder> {
         .await?)
 }
 
-pub async fn find_by_id(context: &Context, id: i32) -> Result<Option<Folder>> {
+pub async fn find_by_id(context: &Context, id: Uuid) -> Result<Option<Folder>> {
     let mut txn = context.txn();
     Ok(Folder::filter(Folder::fields().id().eq(id))
         .first()
@@ -25,7 +26,7 @@ pub async fn find_by_id(context: &Context, id: i32) -> Result<Option<Folder>> {
 }
 
 /// Every folder of a user; folder trees are small enough to walk in memory.
-pub async fn find_by_user(context: &Context, user_id: i32) -> Result<Vec<Folder>> {
+pub async fn find_by_user(context: &Context, user_id: Uuid) -> Result<Vec<Folder>> {
     let mut txn = context.txn();
     Ok(Query::<List<Folder>>::all()
         .filter(Folder::fields().user_id().eq(user_id))
@@ -65,14 +66,14 @@ pub async fn update_name(context: &Context, mut folder: Folder, name: String) ->
 pub async fn update_parent(
     context: &Context,
     mut folder: Folder,
-    parent_id: Option<i32>,
+    parent_id: Option<Uuid>,
 ) -> Result<Folder> {
     let mut txn = context.txn();
     folder.update().parent_id(parent_id).exec(&mut txn).await?;
     Ok(folder)
 }
 
-pub async fn delete_by_ids(context: &Context, ids: &[i32]) -> Result<()> {
+pub async fn delete_by_ids(context: &Context, ids: &[Uuid]) -> Result<()> {
     if ids.is_empty() {
         return Ok(());
     }

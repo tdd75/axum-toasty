@@ -1,6 +1,7 @@
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{Duration, Utc};
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -9,9 +10,12 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::auth_dto::{RefreshTokenDTO, TokenPairDTO},
-    repository::{refresh_token_repository, user_repository},
-    service::auth_service::{self, TokenType},
-    util::jwt::{REFRESH_TOKEN, decode_token},
+    repository::{auth::refresh_token_repository, user_repository},
+    service::auth::{
+        cookie_service::{self, TokenType},
+        session_service,
+    },
+    util::auth::jwt::{REFRESH_TOKEN, decode_token},
 };
 
 pub const REUSE_GRACE_SECONDS: i64 = 30;
@@ -26,7 +30,7 @@ pub async fn execute(
         Some(token) => token,
         None => {
             // Priority 2: Try to get token from header or cookie
-            auth_service::extract_token_from_header_or_cookie(
+            cookie_service::extract_token_from_header_or_cookie(
                 &headers,
                 TokenType::Refresh,
                 &context.locale,
@@ -47,7 +51,7 @@ pub async fn execute(
             )
         })?;
 
-    auth_service::ensure_active(&user, StatusCode::UNAUTHORIZED, &context.locale)?;
+    session_service::ensure_active(&user, StatusCode::UNAUTHORIZED, &context.locale)?;
 
     // Check if refresh token exists and is valid in database
     let record = refresh_token_repository::find_by_user_and_token(context, user.id, &refresh_token)
@@ -61,17 +65,16 @@ pub async fn execute(
         })?;
 
     // Parallel requests and tabs may refresh with the same token, so it lives on briefly.
+    let session_id = record.session_id;
     let grace_end = (Utc::now() + Duration::seconds(REUSE_GRACE_SECONDS)).to_rfc3339();
     refresh_token_repository::expire_by(context, record, &grace_end)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
 
-    // Generate new token pair, keeping the "remember me" choice
-    let remember = auth_service::remembers(&refresh_token);
-    let (new_access, new_refresh) = auth_service::generate_token_pair(user.id, remember).await?;
-
-    // Save new refresh token to database
-    auth_service::create_refresh_token_record(context, user.id, &new_refresh, &headers).await?;
+    // Same sign-in and "remember me" choice, fresh tokens.
+    let remember = cookie_service::remembers(&refresh_token);
+    let (new_access, new_refresh) =
+        session_service::continue_session(context, user.id, session_id, remember, &headers).await?;
 
     let response_data = TokenPairDTO {
         access: new_access.clone(),
@@ -79,7 +82,7 @@ pub async fn execute(
     };
 
     let mut response_headers = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut response_headers, &new_access, &new_refresh, remember);
+    cookie_service::set_auth_cookies(&mut response_headers, &new_access, &new_refresh, remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::OK,
@@ -88,7 +91,7 @@ pub async fn execute(
     ))
 }
 
-fn validate_jwt_token(refresh_token: &str, locale: &str) -> Result<i32, ErrorDTO> {
+fn validate_jwt_token(refresh_token: &str, locale: &str) -> Result<Uuid, ErrorDTO> {
     let setting = Setting::new();
     let claims = decode_token(refresh_token, REFRESH_TOKEN, &setting.jwt_secret).map_err(|_| {
         ErrorDTO::new(

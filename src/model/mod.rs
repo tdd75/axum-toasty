@@ -1,13 +1,7 @@
+pub mod auth;
 pub mod drive_account;
-pub mod email_verify_code;
+pub mod feedback;
 pub mod folder;
-pub mod passkey;
-pub mod passkey_challenge;
-pub mod password_reset_token;
-pub mod player_state;
-pub mod playlist;
-pub mod playlist_item;
-pub mod refresh_token;
 pub mod system_config;
 pub mod upload;
 pub mod user;

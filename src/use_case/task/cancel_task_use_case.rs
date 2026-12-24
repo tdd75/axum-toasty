@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -15,7 +16,7 @@ use crate::{
 /// Asks one of the user's running tasks to stop; it finishes the current file first.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     task_id: &str,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     let redis_url = Setting::new().redis_url;

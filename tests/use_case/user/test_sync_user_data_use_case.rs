@@ -3,6 +3,7 @@ mod sync_user_data_use_case_tests {
     use crate::setup::app::TestApp;
     use axum::http::StatusCode;
     use axum_toasty::use_case::user::sync_user_data_use_case;
+    use uuid::Uuid;
 
     fn create_test_user() -> axum_toasty::model::user::User {
         axum_toasty::model::user::User {
@@ -11,7 +12,7 @@ mod sync_user_data_use_case_tests {
             disabled_at: None,
             storage_quota_bytes: None,
             avatar: None,
-            id: 1,
+            id: Uuid::from_u128(1),
             email: "test@example.com".to_string(),
             password: "hashedpassword".to_string(),
             role: "User".to_string(),
@@ -38,7 +39,7 @@ mod sync_user_data_use_case_tests {
         let result = sync_user_data_use_case::fetch_user_data(
             app_state,
             test_user,
-            "999999".to_string().into(),
+            Uuid::from_u128(999999).to_string().into(),
             "en".to_string(),
         )
         .await;
@@ -52,14 +53,11 @@ mod sync_user_data_use_case_tests {
         let app_state = test_app.create_app_state();
 
         let test_cases = vec![
-            ("1", false),           // Valid format
-            ("100", false),         // Valid format
-            ("-1", false),          // Valid format but likely not found
-            ("0", false),           // Valid format
-            ("", true),             // Invalid - empty
-            ("abc", true),          // Invalid - letters
-            ("12.5", true),         // Invalid - decimal
-            ("999999999999", true), // Invalid - overflow
+            ("00000000-0000-0000-0000-000000000001", false),
+            ("01a26b1f-8707-73c4-adaf-e6f294c66361", false),
+            ("", true),
+            ("abc", true),
+            ("1", true),
         ];
 
         for (input, should_be_bad_request) in test_cases {
@@ -113,7 +111,8 @@ mod sync_user_data_use_case_tests {
         .unwrap();
 
         let app_state = test_app.create_app_state();
-        let test_user = create_test_user();
+        let mut test_user = create_test_user();
+        test_user.id = user_id;
 
         let result = sync_user_data_use_case::fetch_user_data(
             app_state,

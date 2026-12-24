@@ -2,12 +2,12 @@ use axum::http::HeaderMap;
 use axum_toasty::{
     core::context::Context,
     model::user::User,
-    repository::{refresh_token_repository, user_repository},
-    service::auth_service,
+    repository::{auth::refresh_token_repository, user_repository},
+    service::auth::session_service,
     use_case::auth::google_login_use_case,
     util::{
-        google_oauth::GoogleProfile,
-        password::{hash_password_string, verify_password},
+        auth::password::{hash_password_string, verify_password},
+        google::oauth::GoogleProfile,
     },
 };
 
@@ -68,12 +68,17 @@ async fn test_google_sign_in_replaces_unverified_account() {
     )
     .await
     .unwrap();
-    let (_, refresh) = auth_service::generate_token_pair(squatter.id, true)
+    let (_, refresh) = session_service::generate_token_pair(squatter.id, true)
         .await
         .unwrap();
-    auth_service::create_refresh_token_record(&context, squatter.id, &refresh, &HeaderMap::new())
-        .await
-        .unwrap();
+    session_service::create_refresh_token_record(
+        &context,
+        squatter.id,
+        &refresh,
+        &HeaderMap::new(),
+    )
+    .await
+    .unwrap();
 
     google_login_use_case::sign_in(
         &context,

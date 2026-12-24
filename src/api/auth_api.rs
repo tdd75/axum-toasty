@@ -13,7 +13,7 @@ use crate::{
         ResendVerificationDTO, ResetPasswordDTO, TokenPairDTO, VerifyEmailCodeDTO,
         VerifyEmailResultDTO, VerifyResetOtpDTO,
     },
-    service::auth_service,
+    service::auth::{cookie_service, google_service},
     use_case::auth::{
         change_password_use_case, forgot_password_use_case, google_login_use_case, login_use_case,
         logout_use_case, refresh_token_use_case, register_use_case, resend_verification_use_case,
@@ -200,6 +200,12 @@ pub async fn resend_verification(
 }
 
 #[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
+pub struct GoogleLoginQuery {
+    /// Same-site path to open after signing in.
+    pub redirect_to: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize, utoipa::IntoParams)]
 pub struct GoogleCallbackQuery {
     pub code: Option<String>,
     pub state: Option<String>,
@@ -209,15 +215,41 @@ pub struct GoogleCallbackQuery {
     get,
     path = "/api/v1/auth/google/",
     tags = ["Auth"],
+    params(GoogleLoginQuery),
     responses((status = 303, description = "Redirects to Google sign-in")),
 )]
-pub async fn google_login(Extension(context): Extension<Context>) -> Response {
+pub async fn google_login(
+    Extension(context): Extension<Context>,
+    Query(query): Query<GoogleLoginQuery>,
+) -> Response {
+    let redirect_to = query
+        .redirect_to
+        .as_deref()
+        .and_then(google_service::safe_redirect_path);
     match start_google_login_use_case::execute(&context) {
         Ok(start) => {
-            let cookie = auth_service::google_state_cookie(&start.state, 600);
-            ([(SET_COOKIE, cookie)], Redirect::to(&start.url)).into_response()
+            let mut response = Redirect::to(&start.url).into_response();
+            append_cookie(
+                &mut response,
+                google_service::google_cookie(
+                    crate::constant::GOOGLE_STATE_COOKIE,
+                    &start.state,
+                    600,
+                ),
+            );
+            if let Some(path) = redirect_to {
+                append_cookie(
+                    &mut response,
+                    google_service::google_cookie(
+                        crate::constant::GOOGLE_REDIRECT_COOKIE,
+                        path,
+                        600,
+                    ),
+                );
+            }
+            response
         }
-        Err(error) => google_error_redirect(&error),
+        Err(error) => google_error_redirect(&error, redirect_to),
     }
 }
 
@@ -237,40 +269,51 @@ pub async fn google_callback(
         &context,
         query.code.as_deref().unwrap_or_default(),
         query.state.as_deref().unwrap_or_default(),
-        auth_service::read_cookie(&headers, auth_service::GOOGLE_STATE_COOKIE),
+        cookie_service::read_cookie(&headers, crate::constant::GOOGLE_STATE_COOKIE),
         &headers,
     )
     .await;
-    let clear_state = auth_service::google_state_cookie("", 0);
-    match result {
+    let redirect_to =
+        cookie_service::read_cookie(&headers, crate::constant::GOOGLE_REDIRECT_COOKIE)
+            .and_then(google_service::safe_redirect_path);
+    let mut response = match result {
         Ok(cookies) => {
-            let mut response = Html(
-                // A same-site hop so the SameSite=Strict auth cookies are sent on the next load.
-                r#"<!doctype html><meta name="color-scheme" content="light dark"><script>location.replace("/")</script><noscript><meta http-equiv="refresh" content="0;url=/"></noscript>"#,
-            )
+            let target = redirect_to.unwrap_or("/");
+            // A same-site hop so the SameSite=Strict auth cookies are sent on the next load.
+            let mut response = Html(format!(
+                r#"<!doctype html><meta name="color-scheme" content="light dark"><script>location.replace("{target}")</script><noscript><meta http-equiv="refresh" content="0;url={target}"></noscript>"#,
+            ))
             .into_response();
-            let response_headers = response.headers_mut();
-            response_headers.extend(cookies);
-            if let Ok(value) = clear_state.parse() {
-                response_headers.append(SET_COOKIE, value);
-            }
+            response.headers_mut().extend(cookies);
             response
         }
-        Err(error) => {
-            let mut response = google_error_redirect(&error);
-            if let Ok(value) = clear_state.parse() {
-                response.headers_mut().append(SET_COOKIE, value);
-            }
-            response
-        }
+        Err(error) => google_error_redirect(&error, redirect_to),
+    };
+    for name in [
+        crate::constant::GOOGLE_STATE_COOKIE,
+        crate::constant::GOOGLE_REDIRECT_COOKIE,
+    ] {
+        append_cookie(&mut response, google_service::google_cookie(name, "", 0));
+    }
+    response
+}
+
+fn append_cookie(response: &mut Response, cookie: String) {
+    if let Ok(value) = cookie.parse() {
+        response.headers_mut().append(SET_COOKIE, value);
     }
 }
 
-fn google_error_redirect(error: &ErrorDTO) -> Response {
+fn google_error_redirect(error: &ErrorDTO, redirect_to: Option<&str>) -> Response {
     let code = if error.status == StatusCode::SERVICE_UNAVAILABLE {
         "google_unavailable"
     } else {
         "google_failed"
     };
-    Redirect::to(&format!("/auth/login?error={code}")).into_response()
+    let mut url = format!("/auth/login?error={code}");
+    if let Some(path) = redirect_to {
+        url.push_str("&redirectTo=");
+        url.extend(form_urlencoded::byte_serialize(path.as_bytes()));
+    }
+    Redirect::to(&url).into_response()
 }

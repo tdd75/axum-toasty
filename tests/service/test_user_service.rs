@@ -1,4 +1,5 @@
 use crate::setup::app::TestApp;
+use uuid::Uuid;
 
 use axum_toasty::dto::user_dto::UserCreateDTO;
 use axum_toasty::service::user_service;
@@ -37,7 +38,7 @@ async fn test_read_user_service_not_found() -> Result<(), eyre::Report> {
 
     // Test with non-existent ID
     let context = Context::builder(test_app.begin_transaction().await).build();
-    let result = user_service::read(&context, 999999).await;
+    let result = user_service::read(&context, Uuid::from_u128(999999)).await;
 
     assert!(result.is_err());
     assert!(result.unwrap_err().to_string().contains("not found"));
@@ -132,9 +133,12 @@ async fn test_validate_unique_email_exclude_different_id() -> Result<(), eyre::R
     create_user_use_case::execute(&context, dto).await.unwrap();
 
     // Test with same email but excluding a different ID (should fail)
-    let result =
-        user_service::validate_unique_email(&context, "exclude_diff@example.com", Some(999999))
-            .await;
+    let result = user_service::validate_unique_email(
+        &context,
+        "exclude_diff@example.com",
+        Some(Uuid::from_u128(999999)),
+    )
+    .await;
 
     assert!(result.is_err());
     assert!(result.unwrap_err().to_string().contains("already exists"));
@@ -198,7 +202,7 @@ async fn test_fetch_created_users_success() -> Result<(), eyre::Report> {
 
     // Test build_user_map with created users
     let users: Vec<axum_toasty::model::user::User> = vec![active_user.clone()];
-    let created_user_ids: Vec<i32> = users.iter().filter_map(|u| u.created_user_id).collect();
+    let created_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.created_user_id).collect();
     let result = user_service::build_user_map(&context, &created_user_ids).await;
 
     assert!(result.is_ok());
@@ -217,7 +221,7 @@ async fn test_fetch_created_users_empty() -> Result<(), eyre::Report> {
 
     // Test with empty users list
     let users: Vec<axum_toasty::model::user::User> = vec![];
-    let created_user_ids: Vec<i32> = users.iter().filter_map(|u| u.created_user_id).collect();
+    let created_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.created_user_id).collect();
     let result = user_service::build_user_map(&context, &created_user_ids).await;
 
     assert!(result.is_ok());
@@ -283,7 +287,7 @@ async fn test_fetch_updated_users_success() -> Result<(), eyre::Report> {
 
     // Test build_user_map with updated users
     let users: Vec<axum_toasty::model::user::User> = vec![active_user.clone()];
-    let updated_user_ids: Vec<i32> = users.iter().filter_map(|u| u.updated_user_id).collect();
+    let updated_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.updated_user_id).collect();
     let result = user_service::build_user_map(&context, &updated_user_ids).await;
 
     assert!(result.is_ok());
@@ -302,7 +306,7 @@ async fn test_fetch_updated_users_empty() -> Result<(), eyre::Report> {
 
     // Test with empty users list
     let users: Vec<axum_toasty::model::user::User> = vec![];
-    let updated_user_ids: Vec<i32> = users.iter().filter_map(|u| u.updated_user_id).collect();
+    let updated_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.updated_user_id).collect();
     let result = user_service::build_user_map(&context, &updated_user_ids).await;
 
     assert!(result.is_ok());

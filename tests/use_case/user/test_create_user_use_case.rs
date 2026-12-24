@@ -118,7 +118,7 @@ mod create_user_tests {
             Ok(user) => {
                 // Password should be hashed (not stored as plain text)
                 // We can verify this by checking that the returned user has a valid ID
-                assert!(user.data.id > 0);
+                assert!(!user.data.id.is_nil());
                 assert_eq!(user.data.email, "passwordtest@example.com");
                 Ok::<_, eyre::Report>(())
             }
@@ -245,7 +245,7 @@ mod create_user_tests {
 
         match result {
             Ok(user) => {
-                assert!(user.data.id > 0);
+                assert!(!user.data.id.is_nil());
                 Ok::<_, eyre::Report>(())
             }
             Err(e) => Err(eyre::eyre!(e.to_string())),

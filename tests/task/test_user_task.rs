@@ -4,6 +4,7 @@ mod user_task_tests {
     use axum_toasty::{
         core::r#async::messaging::MessageProducer, task::user_task::send_welcome_email,
     };
+    use uuid::Uuid;
 
     // Mock producer for testing
     struct MockProducer;
@@ -26,7 +27,7 @@ mod user_task_tests {
         let test_app = TestApp::spawn_app().await;
         let producer = MockProducer;
         // Test with a user ID that doesn't exist
-        let user_id = 999999; // Very unlikely to exist
+        let user_id = Uuid::from_u128(999999); // Very unlikely to exist
 
         let result = send_welcome_email(test_app.db.clone(), &producer, user_id, "en").await;
 
@@ -60,7 +61,7 @@ mod user_task_tests {
         // Test that send_welcome_email handles missing SMTP credentials gracefully
         // Without actually removing env vars, we test the observable behavior
 
-        let user_id = 1;
+        let user_id = Uuid::from_u128(1);
         let result = send_welcome_email(test_app.db.clone(), &producer, user_id, "en").await;
 
         // The function should either:
@@ -94,7 +95,7 @@ mod user_task_tests {
         let test_app = TestApp::spawn_app().await;
         let producer = MockProducer;
         // Test with user_id = 0
-        let user_id = 0;
+        let user_id = Uuid::nil();
 
         let result = send_welcome_email(test_app.db.clone(), &producer, user_id, "en").await;
 
@@ -126,7 +127,7 @@ mod user_task_tests {
         let test_app = TestApp::spawn_app().await;
         let producer = MockProducer;
         // Test with negative user_id
-        let user_id = -1;
+        let user_id = Uuid::max();
 
         let result = send_welcome_email(test_app.db.clone(), &producer, user_id, "en").await;
 
@@ -156,7 +157,7 @@ mod user_task_tests {
         use crate::setup::app::TestApp;
         use axum_toasty::{
             core::context::Context, repository::user_repository,
-            util::password::hash_password_string,
+            util::auth::password::hash_password_string,
         };
 
         let test_app = TestApp::spawn_app().await;
@@ -176,7 +177,7 @@ mod user_task_tests {
                 last_name: Some("Data".to_string()),
                 display_name: None,
                 phone: Some("+9876543210".to_string()),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,
@@ -236,7 +237,7 @@ mod user_task_tests {
         use crate::setup::app::TestApp;
         use axum_toasty::{
             core::context::Context, repository::user_repository,
-            util::password::hash_password_string,
+            util::auth::password::hash_password_string,
         };
 
         let test_app = TestApp::spawn_app().await;
@@ -256,7 +257,7 @@ mod user_task_tests {
                 last_name: Some("Test".to_string()),
                 display_name: None,
                 phone: None,
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
                 updated_at: None,
                 created_user_id: None,

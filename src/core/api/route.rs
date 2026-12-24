@@ -1,14 +1,14 @@
 use axum::{
     Router,
-    routing::{any, delete, get, post, put},
+    routing::{any, delete, get, patch, post, put},
 };
 use utoipa::OpenApi;
 use utoipa_swagger_ui::{Config, SwaggerUi};
 
 use crate::{
     api::{
-        admin_api, auth_api, drive_api, file_api, folder_api, health_api, passkey_api, player_api,
-        playlist_api, system_config_api, task_api, upload_api, user_api,
+        admin_api, auth_api, drive_api, feedback_api, file_api, folder_api, health_api,
+        passkey_api, session_api, system_config_api, task_api, upload_api, user_api,
     },
     config::app::AppState,
     core::layer::{
@@ -103,9 +103,12 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
     let auth_route = Router::new()
         .route("/ws/v1/task/{task_id}/", any(task_ws::get_task_progress))
         .route("/ws/v1/user/", any(user_ws::sync_user_data))
+        .route("/ws/v1/session/", any(session_api::watch_session))
         .route(
             "/api/v1/user/profile/",
-            get(user_api::get_profile).patch(user_api::update_profile),
+            get(user_api::get_profile)
+                .patch(user_api::update_profile)
+                .delete(user_api::delete_account),
         )
         .route(
             "/api/v1/user/profile/passkeys/",
@@ -118,6 +121,18 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
         .route(
             "/api/v1/user/profile/passkeys/{id}/",
             axum::routing::delete(passkey_api::delete_passkey),
+        )
+        .route(
+            "/api/v1/user/profile/sessions/",
+            get(session_api::search_session),
+        )
+        .route(
+            "/api/v1/user/profile/sessions/{id}/",
+            axum::routing::delete(session_api::delete_session),
+        )
+        .route(
+            "/api/v1/user/profile/sessions/sign-out-others/",
+            post(session_api::sign_out_other_sessions),
         )
         .route(
             "/api/v1/auth/change-password/",
@@ -165,36 +180,6 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
             "/api/v1/file/{id}/share/",
             post(file_api::share_file).delete(file_api::unshare_file),
         )
-        .route("/api/v1/file/{id}/cover/", put(file_api::update_file_cover))
-        .route("/api/v1/file/cover/find/", post(file_api::find_file_cover))
-        .route(
-            "/api/v1/player/",
-            get(player_api::get_player_state).put(player_api::update_player_state),
-        )
-        .route("/api/v1/player/play/", post(player_api::play_player))
-        .route(
-            "/api/v1/playlist/",
-            get(playlist_api::search_playlist).post(playlist_api::create_playlist),
-        )
-        .route(
-            "/api/v1/playlist/{id}/",
-            get(playlist_api::get_playlist)
-                .put(playlist_api::update_playlist)
-                .delete(playlist_api::delete_playlist),
-        )
-        .route(
-            "/api/v1/playlist/{id}/track/",
-            get(playlist_api::search_playlist_track).post(playlist_api::add_playlist_track),
-        )
-        .route(
-            "/api/v1/playlist/{id}/track/{file_id}/",
-            delete(playlist_api::remove_playlist_track),
-        )
-        .route("/api/v1/like/", get(playlist_api::search_like))
-        .route(
-            "/api/v1/like/{file_id}/",
-            put(playlist_api::like_file).delete(playlist_api::unlike_file),
-        )
         .route(
             "/api/v1/drive/",
             get(drive_api::get_drive).delete(drive_api::delete_drive),
@@ -206,6 +191,14 @@ pub fn get_route(app_state: AppState) -> Router<AppState> {
         .route("/api/v1/upload/{id}/", delete(upload_api::cancel_upload))
         .route("/api/v1/task/", get(task_api::search_task_progress))
         .route("/api/v1/task/{task_id}/", delete(task_api::cancel_task))
+        .route(
+            "/api/v1/feedback/",
+            get(feedback_api::search_feedback).post(feedback_api::create_feedback),
+        )
+        .route(
+            "/api/v1/feedback/{id}/",
+            patch(feedback_api::update_feedback).delete(feedback_api::delete_feedback),
+        )
         .route("/api/v1/admin/stats/", get(admin_api::get_stats))
         .route(
             "/api/v1/admin/config/",

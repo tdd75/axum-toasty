@@ -1,7 +1,8 @@
 use axum_toasty::{
-    core::context::Context, repository::user_repository, service::auth_service,
-    util::password::hash_password_string,
+    core::context::Context, repository::user_repository, service::auth::session_service,
+    util::auth::password::hash_password_string,
 };
+use uuid::Uuid;
 
 pub async fn login_normal_user(context: &mut Context) -> (String, String) {
     let hashed_password = hash_password_string("user_password").await.unwrap();
@@ -18,7 +19,7 @@ pub async fn login_normal_user(context: &mut Context) -> (String, String) {
         last_name: Some("User".to_string()),
         display_name: None,
         phone: None,
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -28,7 +29,7 @@ pub async fn login_normal_user(context: &mut Context) -> (String, String) {
     };
     let user = user_repository::create(context, user).await.unwrap();
     context.user = Some(user.clone());
-    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id, true)
+    let (access_token, refresh_token) = session_service::generate_token_pair(user.id, true)
         .await
         .unwrap();
     (access_token, refresh_token)
@@ -50,7 +51,7 @@ pub async fn login_admin_user(context: &mut Context) -> (String, String) {
         last_name: Some("User".to_string()),
         display_name: None,
         phone: None,
-        id: 0,
+        id: Uuid::nil(),
         created_at: None,
         updated_at: None,
         created_user_id: None,
@@ -60,7 +61,7 @@ pub async fn login_admin_user(context: &mut Context) -> (String, String) {
     };
     let user = user_repository::create(context, user).await.unwrap();
     context.user = Some(user.clone());
-    let (access_token, refresh_token) = auth_service::generate_token_pair(user.id, true)
+    let (access_token, refresh_token) = session_service::generate_token_pair(user.id, true)
         .await
         .unwrap();
     (access_token, refresh_token)

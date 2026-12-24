@@ -1,6 +1,7 @@
 use regex::Regex;
 use rust_i18n::t;
 use std::collections::HashMap;
+use uuid::Uuid;
 
 use crate::{
     config::setting::{MessageType, Setting},
@@ -13,20 +14,21 @@ use crate::{
         template::engine::{EmailMessage, greeting, render_email},
     },
     dto::user_dto::{UserDTO, UserSecurityDTO, UserStorageDTO, UserWithRelations},
-    model::email_verify_code::EmailVerifyCode,
+    model::auth::email_verify_code::EmailVerifyCode,
     model::user::User,
     repository::{
-        email_verify_code_repository, folder_repository, passkey_repository,
-        password_reset_repository, player_state_repository,
-        refresh_token_repository::{self, RefreshTokenSearchParams},
-        upload_repository,
+        auth::email_verify_code_repository,
+        auth::passkey_repository,
+        auth::password_reset_repository,
+        auth::refresh_token_repository,
+        folder_repository, upload_repository,
         user_repository::{self, UserSearchParams},
     },
     service::upload_service,
 };
 use axum::http::StatusCode;
 
-pub async fn read(context: &Context, user_id: i32) -> Result<User, ErrorDTO> {
+pub async fn read(context: &Context, user_id: Uuid) -> Result<User, ErrorDTO> {
     let user = user_repository::find_by_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
@@ -46,8 +48,8 @@ pub async fn read(context: &Context, user_id: i32) -> Result<User, ErrorDTO> {
 
 pub async fn build_user_map(
     context: &Context,
-    user_ids: &[i32],
-) -> Result<HashMap<i32, User>, ErrorDTO> {
+    user_ids: &[Uuid],
+) -> Result<HashMap<Uuid, User>, ErrorDTO> {
     let (users, _) = user_repository::search(
         context,
         &UserSearchParams {
@@ -58,7 +60,7 @@ pub async fn build_user_map(
     .await
     .map_err(ErrorDTO::map_internal_error)?;
 
-    let user_map: HashMap<i32, User> = users.into_iter().map(|user| (user.id, user)).collect();
+    let user_map: HashMap<Uuid, User> = users.into_iter().map(|user| (user.id, user)).collect();
 
     Ok(user_map)
 }
@@ -68,8 +70,8 @@ pub async fn build_user_map(
 // ------------------------------------------------
 
 pub async fn models_to_dtos(context: &Context, users: &[User]) -> Result<Vec<UserDTO>, ErrorDTO> {
-    let created_user_ids: Vec<i32> = users.iter().filter_map(|u| u.created_user_id).collect();
-    let updated_user_ids: Vec<i32> = users.iter().filter_map(|u| u.updated_user_id).collect();
+    let created_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.created_user_id).collect();
+    let updated_user_ids: Vec<Uuid> = users.iter().filter_map(|u| u.updated_user_id).collect();
     let user_map = build_user_map(context, &[created_user_ids, updated_user_ids].concat()).await?;
 
     let user_dtos: Vec<UserDTO> = users
@@ -126,16 +128,11 @@ pub async fn admin_dto(context: &Context, user: &User) -> Result<UserDTO, ErrorD
     let passkeys = passkey_repository::find_by_user(context, user.id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
-    let (_, session_count) = refresh_token_repository::search(
-        context,
-        &RefreshTokenSearchParams {
-            user_id: Some(user.id),
-            is_expired: Some(false),
-            ..Default::default()
-        },
-    )
-    .await
-    .map_err(ErrorDTO::map_internal_error)?;
+    let session_count =
+        crate::repository::auth::user_session_repository::find_active_by_user(context, user.id)
+            .await
+            .map_err(ErrorDTO::map_internal_error)?
+            .len();
     dto.security = Some(UserSecurityDTO {
         passkey_count: passkeys.len(),
         session_count,
@@ -144,7 +141,11 @@ pub async fn admin_dto(context: &Context, user: &User) -> Result<UserDTO, ErrorD
 }
 
 /// Stops an admin from locking themselves out of their own account.
-pub fn ensure_not_self(context: &Context, user_id: i32, message_key: &str) -> Result<(), ErrorDTO> {
+pub fn ensure_not_self(
+    context: &Context,
+    user_id: Uuid,
+    message_key: &str,
+) -> Result<(), ErrorDTO> {
     if context.user.as_ref().map(|user| user.id) == Some(user_id) {
         return Err(ErrorDTO::new(
             StatusCode::BAD_REQUEST,
@@ -183,7 +184,7 @@ pub async fn find_by_email(context: &Context, email: &str) -> Result<Option<User
 pub async fn validate_unique_email(
     context: &Context,
     email: &str,
-    exclude_id: Option<i32>,
+    exclude_id: Option<Uuid>,
 ) -> Result<(), ErrorDTO> {
     let existing_user = find_by_email(context, email).await?;
 
@@ -263,10 +264,14 @@ pub fn validate_role(role: &str, locale: &str) -> Result<(), ErrorDTO> {
     ))
 }
 
-/// Admins skip email verification; everyone else needs it to store files.
-/// Deletes a user with their sessions, reset codes, player state, uploads and stored files.
-pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO> {
+pub async fn delete_user(context: &Context, user_id: Uuid) -> Result<(), ErrorDTO> {
     refresh_token_repository::delete_by_user_id(context, user_id)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    crate::repository::auth::user_session_repository::delete_by_user_id(context, user_id)
+        .await
+        .map_err(ErrorDTO::map_internal_error)?;
+    crate::repository::feedback_repository::delete_by_user_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     password_reset_repository::delete_by_user_id(context, user_id)
@@ -276,10 +281,6 @@ pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     passkey_repository::delete_by_user_id(context, user_id)
-        .await
-        .map_err(ErrorDTO::map_internal_error)?;
-    crate::service::playlist_service::delete_by_user(context, user_id).await?;
-    player_state_repository::delete_by_user_id(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     crate::service::drive_service::disconnect(context, user_id)
@@ -295,7 +296,7 @@ pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO
     upload_repository::delete_by_object_keys(context, &object_keys)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
-    let folder_ids: Vec<i32> = folder_repository::find_by_user(context, user_id)
+    let folder_ids: Vec<Uuid> = folder_repository::find_by_user(context, user_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?
         .into_iter()
@@ -309,16 +310,14 @@ pub async fn delete_user(context: &Context, user_id: i32) -> Result<(), ErrorDTO
         .map_err(ErrorDTO::map_internal_error)?;
 
     if let Some(storage) = &context.storage {
-        let keys = uploads
-            .into_iter()
-            .flat_map(|upload| std::iter::once(upload.object_key).chain(upload.thumbnail_key));
+        let keys = uploads.into_iter().flat_map(upload_service::stored_keys);
         storage.delete_many(keys).await;
     }
     Ok(())
 }
 
 /// Stores a fresh 6-digit code for the user, dropping any earlier one.
-async fn replace_verify_code(context: &Context, user_id: i32) -> Result<String, ErrorDTO> {
+async fn replace_verify_code(context: &Context, user_id: Uuid) -> Result<String, ErrorDTO> {
     use rand::RngExt;
     let code = format!("{:06}", rand::rng().random_range(0..1000000));
     email_verify_code_repository::delete_by_user_id(context, user_id)
@@ -353,7 +352,7 @@ pub async fn confirm_email(context: &Context, mut user: User) -> Result<User, Er
 }
 
 /// Queues the welcome email; a broker hiccup must not fail the caller.
-pub async fn queue_welcome_email(context: &Context, user_id: i32) {
+pub async fn queue_welcome_email(context: &Context, user_id: Uuid) {
     let Some(producer) = &context.producer else {
         tracing::warn!("Message producer is not available. Skipping welcome email.");
         return;

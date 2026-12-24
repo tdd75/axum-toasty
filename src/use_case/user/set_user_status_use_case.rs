@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -7,13 +8,13 @@ use crate::{
     },
     dto::user_dto::{UserDTO, UserStatusDTO},
     repository::user_repository,
-    service::{auth_service, user_service},
+    service::{auth::session_service, user_service},
 };
 
 /// Locks or unlocks an account; locking also ends its sessions.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: UserStatusDTO,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     user_service::ensure_not_self(context, user_id, "user.cannot_disable_self")?;
@@ -27,7 +28,7 @@ pub async fn execute(
         .await
         .map_err(ErrorDTO::map_internal_error)?;
     if !dto.active {
-        auth_service::revoke_sessions(context, user.id).await?;
+        session_service::revoke_sessions(context, user.id).await?;
     }
     Ok(ResponseDTO::new(
         StatusCode::OK,

@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -13,7 +14,7 @@ use crate::{
 
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: FolderCreateDTO,
 ) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     let name = folder_service::validate_name(context, &dto.name)?;

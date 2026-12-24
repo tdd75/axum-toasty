@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -12,7 +13,7 @@ use crate::{
 
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: UserEmailVerificationDTO,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     let mut user = user_service::read(context, user_id).await?;

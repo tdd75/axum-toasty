@@ -4,6 +4,10 @@
 
 Local development defaults to PostgreSQL for application data and Redis as the message broker.
 
+See [REVIEW.md](REVIEW.md) for a module inventory, optional integrations and extension points.
+
+**New databases only.** The initial migration uses UUIDs and replaces the legacy integer schema. Do not apply it on top of a database created from earlier versions of this template. Point DATABASE_URL at an empty database.
+
 ## Current Scope
 
 - Axum HTTP server with routes under `/api/v1/...`
@@ -13,7 +17,6 @@ Local development defaults to PostgreSQL for application data and Redis as the m
 - Presigned file uploads to S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO)
 - File storage sample: upload, list, download, delete, and previews, and zip export of selected files with live progress
 - Admin-only runbook API and CLI
-- Admin log viewer at `/admin/logs`
 - Embedded background worker for async tasks
 - WebSocket endpoints for user sync and task progress
 - Toasty migration artifacts under root-level `toasty/`
@@ -33,17 +36,9 @@ axum-toasty/
 │   ├── core/                      # Shared application infrastructure
 │   ├── dto/                       # API-facing request/response DTOs
 │   ├── model/                     # Toasty models grouped by domain
-│   │   ├── auth/                  # Password reset and refresh token models
-│   │   └── user/                  # User model
 │   ├── repository/                # Toasty persistence access grouped by domain
-│   │   ├── auth/
-│   │   └── user/
 │   ├── service/                   # Reusable domain behavior grouped by domain
-│   │   ├── auth/
-│   │   └── user/
 │   ├── task/                      # Background task handlers grouped by domain
-│   │   ├── auth/
-│   │   └── user/
 │   ├── use_case/                  # Application workflows, grouped by module
 │   └── util/                      # Shared adapter utilities
 ├── tests/                         # API, core, config, and setup integration tests
@@ -64,6 +59,7 @@ axum-toasty/
 - Docker with Docker Compose
 - `nc` available locally for `make db-wait`
 - poppler's `pdftoppm` (`brew install poppler` or `apt install poppler-utils`) for PDF thumbnails
+- FFmpeg (ffmpeg and ffprobe) for video storyboard thumbnails
 - `k6` only if you want to run the benchmark script
 
 ### Environment
@@ -72,6 +68,7 @@ Start from `.env.example`:
 
 ```bash
 cp .env.example .env
+# Set JWT_SECRET, ADMIN_EMAIL and APP_URL in .env before starting.
 ```
 
 Important variables:
@@ -105,6 +102,7 @@ The SMTP defaults in `.env.example` send every email to Mailpit from `make docke
 
 ```bash
 cp .env.example .env
+# Set JWT_SECRET, ADMIN_EMAIL and APP_URL in .env before starting.
 make setup
 make docker-dev
 make db-migrate
@@ -124,8 +122,6 @@ Once the app is running:
 - API: `http://localhost:8000`
 - Swagger UI: `http://localhost:8000/docs`
 - OpenAPI JSON: `http://localhost:8000/docs/openapi.json`
-- Admin home: `http://localhost:8000/admin`
-- Admin log viewer: `http://localhost:8000/admin/logs`
 
 When `MESSAGE_BROKER` is configured, `make dev` starts the HTTP server and the background worker in the same process.
 
@@ -155,6 +151,13 @@ When `MESSAGE_BROKER` is configured, `make dev` starts the HTTP server and the b
 | `make benchmark` | Run the k6 benchmark script |
 
 ## HTTP API
+
+Use UUID strings for resource IDs. The running API publishes the request and response schemas at [Swagger UI](http://localhost:8000/docs).
+
+- List and revoke devices under `/api/v1/user/profile/sessions/`. Use `POST /api/v1/user/profile/sessions/sign-out-others/` to keep only this session.
+- Submit feedback at `POST /api/v1/feedback/`. Admins can triage feedback in the companion web app.
+- Delete your own account with `DELETE /api/v1/user/profile/`.
+
 
 Refer to the Swagger UI at `/docs` or the OpenAPI JSON at `/docs/openapi.json` for a complete and up-to-date list of available endpoints and their requirements.
 
@@ -195,7 +198,7 @@ Files go straight from the client to the bucket through a presigned URL; the API
 
 1. `POST /api/v1/upload/presign/` with `{"kind": "avatar", "content_type": "image/png", "size": 12345}`. The response contains `upload_id`, `method`, `upload_url`, `headers` and `expires_in` (600 seconds).
 2. Send the file to `upload_url` using `method` and every header in `headers`.
-3. Pass `upload_id` to the endpoint that uses the file, e.g. `PATCH /api/v1/user/profile/` with `{"avatar_upload_id": 12}`. `{"avatar_upload_id": null}` removes the avatar. The previous file is deleted.
+3. Pass `upload_id` to the endpoint that uses the file, e.g. `PATCH /api/v1/user/profile/` with `{"avatar_upload_id": "01940a11-9041-7000-8000-000000000001"}`. `{"avatar_upload_id": null}` removes the avatar. The previous file is deleted.
 
 ```bash
 curl -X PUT "<upload_url>" -H "content-type: image/png" --data-binary @avatar.png
@@ -210,7 +213,7 @@ Users can copy a folder from Google Drive into their files, or from their files 
 - `GET /api/v1/drive/connect/`: sends the browser to Google; the callback stores the connection (the refresh token is encrypted with a key derived from `JWT_SECRET`, so changing it means reconnecting) and opens `/user/files?connections=1` (the Connections dialog on the Files page), adding `&drive_error=failed` (or `unavailable`) on failure.
 - `GET /api/v1/drive/`: `available`, `connected` and `email`.
 - `GET /api/v1/drive/item/?parent_id=…`: lists a Drive folder (My Drive's top level without `parent_id`) for picking; Google Docs, Sheets and the like are left out since they have no file content.
-- `POST /api/v1/drive/transfer/` with `{"direction": "from_drive", "drive_folder_id": "…", "folder_id": 7}`: `202` with a `task_id`; progress streams on `/ws/v1/task/{task_id}/`. `from_drive` copies the Drive folder into the app folder, `to_drive` copies the app folder into the Drive folder; a missing `drive_folder_id` means My Drive and a missing `folder_id` the top level.
+- `POST /api/v1/drive/transfer/` with `{"direction": "from_drive", "drive_folder_id": "…", "folder_id": "01940a11-9041-7000-8000-000000000001"}`: `202` with a `task_id`; progress streams on `/ws/v1/task/{task_id}/`. `from_drive` copies the Drive folder into the app folder, `to_drive` copies the app folder into the Drive folder; a missing `drive_folder_id` means My Drive and a missing `folder_id` the top level.
 - `DELETE /api/v1/drive/`: disconnects and withdraws access; copied files stay on both sides.
 
 A transfer is a one-off copy: the source folder becomes a subfolder of the destination (a top-level source copies its contents), and the originals are left alone. Folders with the same name are merged and files the destination already has with the same name and size are skipped, so running it again only copies what is new. Files over the size limit or the user's quota are skipped.
@@ -222,39 +225,24 @@ A transfer is a one-off copy: the source folder becomes a subfolder of the desti
 `/api/v1/file/` is a sample resource built on uploads with `kind: "file"` (any content type, up to 5 GB each, the largest single presigned PUT, and 2 GB per user by default, set by `quota_bytes` in `UploadKind` and overridable per user by admins; send `file_name` when presigning):
 
 - `GET /api/v1/file/`: the current user's files in one folder (`folder_id`, the top level when absent), paginated, with `used_bytes`, `quota_bytes` and `extensions` (the user's file extensions, most common first). `order_by` takes `name`, `size` or `created_at` (prefix `-` for descending); newest first by default. `name` searches every folder by part of the file name, ignoring case (`%` and `_` match literally); `ext` (e.g. `pdf`) does the same by file extension, and `media` (`audio`, `video`, `image` or `document`: PDFs, office files, EPUBs and text) by content type. Each item has a `preview_url` (inline, valid for one hour) for thumbnails and previews.
-- `POST /api/v1/file/conflicts/` with `{"folder_id": 3, "names": ["a.txt", "b.txt"]}`: returns `{"names": [...]}`, the given names that already exist in that folder, so the client can ask before uploading.
-- `POST /api/v1/file/` with `{"upload_id": 12, "folder_id": 3, "on_conflict": "keep_both"}`: saves an uploaded file, in a folder when `folder_id` is set. `on_conflict` decides what happens when the folder already has a file with that name: `replace` deletes the existing ones, `keep_both` renames the new file to `name (1).ext`, `name (2).ext`, ...; without it duplicates are kept as they are. Images, EPUB books (their cover) and PDFs (their first page, drawn with poppler's `pdftoppm`) get a 320px thumbnail from a background task; it appears as `thumbnail_url` once ready. `cargo run --bin runbook -- run generate-thumbnails` creates missing ones for files stored earlier.
+- `POST /api/v1/file/conflicts/` with `{"folder_id": "01940a11-9041-7000-8000-000000000001", "names": ["a.txt", "b.txt"]}`: returns `{"names": [...]}`, the given names that already exist in that folder, so the client can ask before uploading.
+- `POST /api/v1/file/` with `{"upload_id": "01940a11-9041-7000-8000-000000000001", "folder_id": "01940a11-9041-7000-8000-000000000001", "on_conflict": "keep_both"}`: saves an uploaded file, in a folder when `folder_id` is set. `on_conflict` decides what happens when the folder already has a file with that name: `replace` deletes the existing ones, `keep_both` renames the new file to `name (1).ext`, `name (2).ext`, ...; without it duplicates are kept as they are. Images, EPUB books (their cover) and PDFs (their first page, drawn with poppler's `pdftoppm`) get a 320px thumbnail from a background task; it appears as `thumbnail_url` once ready. `cargo run --bin runbook -- run generate-thumbnails` creates missing ones for files stored earlier.
 - `GET /api/v1/file/{id}/`: file details plus a `download_url` valid for one hour that downloads under the original name.
 - `PATCH /api/v1/file/{id}/` with `{"name": "..."}`: renames a file. Names are trimmed and must be 1–255 characters without `/` or `\`.
 - `DELETE /api/v1/file/{id}/`: deletes the record and the object.
-- `POST /api/v1/file/move/` with `{"file_ids": [1], "folder_ids": [2], "target_id": 3}`: moves files and folders into a folder, or to the top level when `target_id` is absent (`204`). A folder cannot move into itself or its subfolders.
-- `PUT /api/v1/file/{id}/cover/` with `{"file_id": 9}` (an image in the library) or `{"upload_id": 14}` (a picture uploaded with `kind: "cover"`, deleted once used): renders a 640px cover and stores it as the file's `thumbnail_url`, e.g. a track cover in the music player.
-- `POST /api/v1/file/cover/find/` with `{"scope": "missing"}` (`all`, `missing` or `selected` with `file_ids`): `202` with a `task_id`; progress streams on `/ws/v1/task/{task_id}/`. Songs go in the order of the music list (by name), four at a time, and each one found streams in the progress `result` as `{"file": ...}`. A song takes its embedded artwork when it has one; otherwise its tags (or a file name such as `Title - Artist` or `Title_Artist_-123456`) are looked up on Deezer, then on the iTunes Search API, each paced to stay under its rate limit (iTunes allows one search about every 3 seconds). A file name that also carries the original Chinese, Japanese or Korean title is searched by that. The closest match by title and artist, in either order and ignoring accents, becomes the cover. Songs with no close enough match keep what they had.
+- `POST /api/v1/file/move/` with `{"file_ids": ["01940a11-9041-7000-8000-000000000001"], "folder_ids": ["01940a11-9041-7000-8000-000000000001"], "target_id": "01940a11-9041-7000-8000-000000000001"}`: moves files and folders into a folder, or to the top level when `target_id` is absent (`204`). A folder cannot move into itself or its subfolders.
 - `POST /api/v1/file/{id}/share/`: turns on a public link and returns the file with its `share_token`. Anyone opening `GET /api/v1/share/{share_token}/` is redirected to the file, shown inline under its original name. `DELETE` on the same path turns the link off.
 - `POST /api/v1/folder/{id}/share/`: shares a folder with everything nested in it and returns the folder with its `share_token`; `DELETE` turns it off. Without signing in, `GET /api/v1/share/folder/{share_token}/` (optionally `?folder_id=` for a nested folder) lists `path`, `folders` and `files` with preview links, and `GET /api/v1/share/folder/{share_token}/file/{id}/` redirects to a download of a file inside it. The frontend shows this at `/s/{share_token}`.
-- `POST /api/v1/file/export/` with `{"ids": [1, 2], "folder_ids": [3]}`: returns `202` with a `task_id` and the zip `name` (`<folder>.zip` for a single folder, otherwise `files-<UTC time>.zip`) and zips the selected files, and everything inside the selected folders, in the background, keeping the folder layout. Only text-like files are deflated; media and archives are stored as-is, small files are fetched from storage in parallel, and the zip streams straight into a multipart upload without touching the disk. Progress arrives on `/ws/v1/task/{task_id}/`; the final message carries `result.download_url` and `result.name`. Zips are stored as pending uploads and cleaned up after 24 hours. Each user runs up to `export.concurrent_per_user` exports at once: later ones wait in a queue (reporting a waiting message) and start when an earlier one finishes, or after an hour if a worker died. Up to `export.queue_max` can be unfinished; more return `429`.
+- `POST /api/v1/file/export/` with `{"ids": ["01940a11-9041-7000-8000-000000000001"], "folder_ids": ["01940a11-9041-7000-8000-000000000001"]}`: returns `202` with a `task_id` and the zip `name` (`<folder>.zip` for a single folder, otherwise `files-<UTC time>.zip`) and zips the selected files, and everything inside the selected folders, in the background, keeping the folder layout. Only text-like files are deflated; media and archives are stored as-is, small files are fetched from storage in parallel, and the zip streams straight into a multipart upload without touching the disk. Progress arrives on `/ws/v1/task/{task_id}/`; the final message carries `result.download_url` and `result.name`. Zips are stored as pending uploads and cleaned up after 24 hours. Each user runs up to `export.concurrent_per_user` exports at once: later ones wait in a queue (reporting a waiting message) and start when an earlier one finishes, or after an hour if a worker died. Up to `export.queue_max` can be unfinished; more return `429`.
 - `DELETE /api/v1/file/export/{task_id}/`: cancels a queued or running export, whose task reports `Export cancelled` within a few seconds, or deletes a finished export's zip right away (`204`; `404` when there is nothing left). The web app calls it when the user closes an export.
 
 Folders live under `/api/v1/folder/`:
 
 - `GET /api/v1/folder/`: subfolders of `parent_id` (the top level when absent), sorted by name; `name` searches every folder instead.
-- `POST /api/v1/folder/` with `{"name": "...", "parent_id": 3}`: creates a folder.
+- `POST /api/v1/folder/` with `{"name": "...", "parent_id": "01940a11-9041-7000-8000-000000000001"}`: creates a folder.
 - `GET /api/v1/folder/{id}/`: the folder with its `path` of ancestors from the top level down.
 - `PATCH /api/v1/folder/{id}/` with `{"name": "..."}`: renames it.
 - `DELETE /api/v1/folder/{id}/`: deletes it with its subfolders and files.
-
-The music player's state lives under `/api/v1/player/`, so playback resumes after a reload and on the user's other devices (volume stays per device):
-
-- `GET /api/v1/player/`: the saved `queue` (files with fresh `preview_url`s, deleted ones dropped), `current` index, `position` in seconds, `shuffle`, `repeat` (`off`, `all` or `one`) and `updated_at` (`null` before the first save).
-- `PUT /api/v1/player/` with `{"queue": [1, 2], "current": 0, "position": 12.5, "shuffle": false, "repeat": "off"}`: saves it (`204`); the latest save wins. Queues hold up to 500 tracks.
-- `POST /api/v1/player/play/` with `{"media": "audio", "name": "lofi", "file_id": 7, "shuffle": true, "repeat": "all"}`: queues every matching track (all of them when `name` is absent, or a playlist's tracks with `playlist_id`), shuffled on the server when `shuffle` is set with `file_id` first, saves it and returns the new state. `position` keeps `file_id` playing where it was, e.g. when toggling shuffle.
-
-Playlists live under `/api/v1/playlist/`. Every user has one `liked` playlist, made on first use, that can't be renamed or deleted; liking a track adds it there. Tracks whose file is deleted drop out of every playlist.
-
-- `GET /api/v1/playlist/`: the user's playlists (liked first) with `track_count`. `POST` with `{"name": "Chill"}` creates one (`201`); `GET`, `PUT` (rename) and `DELETE` work on `/api/v1/playlist/{id}/`.
-- Document shelves, photo albums and video collections reuse the same endpoints with `kind` set to `shelf`, `album` or `collection`: `POST` with `{"name": "To read", "kind": "shelf"}` creates one, and `GET /api/v1/playlist/?kind=shelf` lists them, each with `recent`: up to 6 of its latest added files, newest first, for showing covers. The plain list leaves these out, so they never show up among music playlists.
-- `GET /api/v1/playlist/{id}/track/?page=1&page_size=50`: the tracks as files, liked ones newest first and others in the order they were added. `POST` with `{"file_ids": [1, 2]}` adds tracks, skipping ones already there (at most 500 per request); `DELETE /api/v1/playlist/{id}/track/{file_id}/` removes one.
-- `GET /api/v1/like/`: ids of every liked file. `PUT` and `DELETE` on `/api/v1/like/{file_id}/` like and unlike a file (`204`).
 
 Browser uploads need a CORS rule on the bucket that allows `PUT` with the `content-type` header from the frontend origin.
 
@@ -317,7 +305,7 @@ Traces, logs and metrics are exported over OTLP/HTTP to Grafana Cloud (Tempo, Lo
 - `OTEL_EXPORTER_OTLP_HEADERS`: `Authorization=Basic%20<base64(instance_id:token)>`, using a Cloud access policy token with metrics, logs and traces write scopes.
 - `OTEL_RESOURCE_ATTRIBUTES`: `deployment.environment=dev` or `prod`, used to filter one stack by environment. `service.name` defaults to `axum-toasty`.
 
-The dashboard in `monitoring/grafana-dashboard.json` (uid `axum-toasty`, environment picker) can be imported into the stack.
+The dashboard in `monitoring/grafana-dashboard.json` (uid `axum_toasty`, environment picker) can be imported into the stack.
 
 Each request becomes a server span named `{method} {route}`, INFO logs carry their trace id, and `http.server.request.duration` (seconds) is recorded per method, route and status.
 
@@ -346,28 +334,9 @@ cargo run --bin toasty -- migration reset
 
 `migration generate` compares the current registered Toasty models with the latest snapshot and writes artifacts under root-level `toasty/`. `migration apply` records applied migrations in Toasty's `__toasty_migrations` table. `migration drop` removes migration files and history only; it does not undo changes already applied to the database. Use `migration reset` when you intentionally want to drop tables and rebuild from migration history.
 
-## Admin Log Viewer
+## WebSocket Endpoints
 
-The app includes a browser-based admin log viewer for inspecting request-scoped logs without using external tools.
-
-Routes:
-
-- `GET /admin`: small admin navigation page
-- `GET /admin/logs`: request log viewer UI and JSON data endpoint
-
-Current capabilities:
-
-- Search requests by `request_id` or path text
-- Filter requests by UTC time range
-- Download all events for a selected request as a JSON file
-
-Notes:
-
-- The viewer reads from the latest `logs/axum/app.log.*` file by default.
-- `/admin` and `/admin/logs` do not run inside the transaction middleware.
-
-
-### WebSocket Endpoints
+- `/ws/v1/session/` sends `signed_out` to open tabs for a session revoked through the device list on this process.
 
 WebSocket authentication uses the `access_token` cookie or a query parameter (e.g., `?token=<access_token>`).
 For locale-aware task updates, clients can also pass `?lang=<locale>` on the websocket URL.
@@ -427,7 +396,7 @@ Notes:
 
 - Local `docker-compose.yml` starts PostgreSQL and Redis only.
 - Redis is the only supported broker in this project.
-- Email delivery goes through the `Mailer` trait (`src/util/mailer.rs`); `MAIL_PROVIDER` picks SMTP or the Resend HTTP API, and the matching credentials must be set.
+- Email delivery goes through the `Mailer` trait (`src/util/mail/mailer.rs`); `MAIL_PROVIDER` picks SMTP or the Resend HTTP API, and the matching credentials must be set.
 
 ## Testing and Benchmarking
 
@@ -437,12 +406,12 @@ Notes:
 - `make test-cov` and `make test-cov-report` use workspace coverage with the exclusions configured in `Makefile`
 - `make benchmark` runs the k6 script in `benchmark/index.js`
 
-The benchmark script expects the API to be running and logs in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` passed to k6; the seeded admin has no password, so set one through forgot password first.
+The benchmark creates verified test accounts using the admin API. Use an isolated database and Mailpit. The benchmark script expects the API to be running and logs in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` passed to k6; the seeded admin has no password, so set one through forgot password first.
 
 `benchmark/realistic.js` models signed-in people using the Files app with human pauses (open the page, browse folders, search, preview, share, rename, upload now and then). It never logs in, so Turnstile stays on:
 
 1. `runbook run bench-seed --users 500 --files 30 --out bench-sessions.json` creates verified `bench-N@bench.invalid` users with folders, file records and a session each, and writes the sessions as JSON.
-2. `k6 run -e BASE_URL=https://example.com -e SESSIONS=bench-sessions.json -e VUS=200 benchmark/realistic.js` ramps to `VUS` people (`RAMP`, default `30s`) and holds them (`HOLD`, default `3m`). Set `API_URL` when the API is on another origin.
+2. `k6 run -e BASE_URL=https://example.com -e SESSIONS="$PWD/bench-sessions.json" -e VUS=200 benchmark/realistic.js` ramps to `VUS` people (`RAMP`, default `30s`) and holds them (`HOLD`, default `3m`). Set `API_URL` when the API is on another origin.
 3. `runbook run bench-cleanup` deletes every `bench-*@bench.invalid` user with their sessions, folders, files and stored objects.
 
 ## Deployment Notes
@@ -457,15 +426,15 @@ make docker-prod   # first start, or when compose services/networks change: rest
 make deploy        # later releases: no downtime
 ```
 
-From a workstation, `make release-prod` ships `main` of this repo and the frontend (`FE_DIR`, default `../my-sveltekit`) to the server in `PROD_HOST` (`user@host`, set in `.env`). It refuses to run unless both repos are clean and match `origin/main`, backs up the database, copies the code to `/opt/axum-toasty` and `/opt/my-sveltekit` with rsync, stops if the server's `.env.prod` lacks a variable from `.env.prod.example`, runs `make deploy` for the backend then the frontend (logs in `/root/deploy-be.log` and `/root/deploy-fe.log`), and checks `PROD_URL/api/v1/health/`.
+Set `PROD_HOST` and `PROD_URL` in .env. `make release-prod` ships `main` of this repo and the frontend (`FE_DIR`, default `../my-sveltekit`) to the server in `PROD_HOST` (`user@host`, set in `.env`). It refuses to run unless both repos are clean and match `origin/main`, backs up the database, copies the code to `/opt/axum-toasty` and `/opt/my-sveltekit` with rsync, stops if the server's `.env.prod` lacks a variable from `.env.prod.example`, runs `make deploy` for the backend then the frontend (logs in `/root/deploy-be.log` and `/root/deploy-fe.log`), and checks `PROD_URL/api/v1/health/`.
 
 `make deploy` builds the image while the old container keeps serving, runs migrations and the seed in a one-off container, then `scripts/rollout.sh` starts a new axum container next to the old one, waits until its healthcheck (`GET /api/v1/health/`) passes, points the nginx upstream at it and reloads nginx, and only then stops the old one with `SIGTERM` (in-flight requests finish). If the new container never becomes healthy it is removed and the old one keeps running. Upstreams live in `data/nginx/upstreams/` (defaults come from `BACKEND_UPSTREAM` and `FRONTEND_UPSTREAM`); after a rollout they point back at the service name. The frontend repository's `make deploy` uses the same script. Because old and new code briefly run side by side, migrations must stay backward compatible: add columns or tables in one release, drop or rename them in a later one. Scheduled jobs may run twice during that short overlap.
 
 - nginx is the only public entry point (`80`, `443`). It serves `PUBLIC_HOST` over HTTPS, redirects HTTP to HTTPS, routes `/api/*`, `/ws/*` and `/docs` to axum, and everything else to `frontend:3000`. Upstreams keep idle keepalive connections and resolve at runtime, so nginx starts without the apps.
-- Services deployed separately share the external Docker network `web` (`make docker-prod` creates it). The frontend is expected there as `frontend:3000`; if it is not running, non-API paths return `502` while the API keeps working. nginx joins `web` with the alias `api` and proxies port `8000` to axum, so other services call the API as `http://api:8000` and get the same failover during a rollout.
+- Services deployed separately share the external Docker network `starter-web` (set the same `STACK_NAME` in both Make environments to change the prefix) (`make docker-prod` creates it). The frontend is expected there as `frontend:3000`; if it is not running, non-API paths return `502` while the API keeps working. nginx joins `web` with the alias `api` and proxies port `8000` to axum, so other services call the API as `http://api:8000` and get the same failover during a rollout.
 - certbot issues and renews the Let's Encrypt certificate through the webroot challenge. A bare IPv4 `PUBLIC_HOST` gets a short-lived (~6 day) IP certificate; a domain gets a regular one. nginx starts with a temporary self-signed certificate and reloads automatically once the real one is in `data/certbot/`.
-- The same stack runs on a workstation without pushing code: set `ENV_FILE=.env.dev` in `.env` (as `.env.example` does) and build `.env.dev` from `.env.prod.example` with `postgres`/`redis` as hosts. `make deploy` then builds from the working tree. Set `CERTBOT_ENABLED=false` when a tunnel such as Cloudflare Tunnel serves HTTPS in front; point it at `https://localhost:443` with TLS verification off, since nginx keeps its self-signed certificate.
-- FE and BE share one origin, so the `Secure; SameSite=Strict` auth cookies work without CORS.
+- The same stack runs on a workstation without pushing code: set `ENV_FILE=.env.dev` in `.env` and build `.env.dev` from `.env.prod.example` with `postgres`/`redis` as hosts. `make deploy` then builds from the working tree. Set `CERTBOT_ENABLED=false` when a tunnel such as Cloudflare Tunnel serves HTTPS in front; point it at `https://localhost:443` with TLS verification off, since nginx keeps its self-signed certificate.
+- FE and BE share one origin, so the `Secure; SameSite=Lax` auth cookies work without CORS.
 - PostgreSQL and Redis are reachable only on the internal Compose network.
 - Migrations and the seed run before the app starts (`make docker-prod`, `make deploy`). The seed creates the `ADMIN_EMAIL` account if it is missing. The container refuses to start without `JWT_SECRET` and `APP_URL`.
 - Building the release binary needs a few GB of RAM; add swap on small VPS plans or build the image elsewhere.

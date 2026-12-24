@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use uuid::Uuid;
 use webauthn_rs::prelude::{
     CreationChallengeResponse, PublicKeyCredential, RegisterPublicKeyCredential,
     RequestChallengeResponse,
 };
 
-use crate::model::passkey::Passkey;
+use crate::model::auth::passkey::Passkey;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct PasskeyRegistrationOptionsDTO {
@@ -41,7 +42,7 @@ pub struct FinishPasskeyLoginDTO {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct PasskeyDTO {
-    pub id: i32,
+    pub id: Uuid,
     pub name: String,
     pub created_at: String,
     pub last_used_at: Option<String>,

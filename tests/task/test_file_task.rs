@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use uuid::Uuid;
 
 use async_trait::async_trait;
 use axum_toasty::{
@@ -44,7 +45,7 @@ async fn test_export_files_zips_and_reports_progress() {
         let upload = upload_repository::create(
             &context,
             Upload {
-                user_id: 7,
+                user_id: Uuid::from_u128(7),
                 kind: "file".to_string(),
                 object_key: key,
                 name: Some(name.to_string()),
@@ -66,9 +67,9 @@ async fn test_export_files_zips_and_reports_progress() {
     upload_repository::create(
         &context,
         Upload {
-            user_id: 7,
+            user_id: Uuid::from_u128(7),
             kind: "export".to_string(),
-            object_key: "export/7/task-1.zip".to_string(),
+            object_key: "export/00000000-0000-0000-0000-000000000007/task-1.zip".to_string(),
             name: Some("Music.zip".to_string()),
             content_type: "application/zip".to_string(),
             status: "exporting".to_string(),
@@ -80,14 +81,14 @@ async fn test_export_files_zips_and_reports_progress() {
     context.commit().await.unwrap();
 
     let producer = RecordingProducer::default();
-    let reporter = ProgressReporter::new(&producer, None, "task-1".to_string(), 7);
+    let reporter = ProgressReporter::new(&producer, None, "task-1".to_string(), Uuid::from_u128(7));
     export_files(
         test_app.db.clone(),
         &storage,
         &producer,
         &reporter,
         "task-1",
-        7,
+        Uuid::from_u128(7),
         &ids[..2],
         "en",
     )
@@ -107,9 +108,12 @@ async fn test_export_files_zips_and_reports_progress() {
         last["result"]["download_url"]
             .as_str()
             .unwrap()
-            .ends_with("export/7/task-1.zip")
+            .ends_with("export/00000000-0000-0000-0000-000000000007/task-1.zip")
     );
-    let bytes = storage.read("export/7/task-1.zip").await.unwrap();
+    let bytes = storage
+        .read("export/00000000-0000-0000-0000-000000000007/task-1.zip")
+        .await
+        .unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
     let text = archive.by_name("a.txt").unwrap().compression();
     assert_eq!(text, zip::CompressionMethod::Deflated);
@@ -129,9 +133,9 @@ async fn test_export_files_waits_behind_two_running_exports() {
         upload_repository::create(
             &context,
             Upload {
-                user_id: 7,
+                user_id: Uuid::from_u128(7),
                 kind: "export".to_string(),
-                object_key: format!("export/7/{task_id}.zip"),
+                object_key: format!("export/00000000-0000-0000-0000-000000000007/{task_id}.zip"),
                 content_type: "application/zip".to_string(),
                 status: "exporting".to_string(),
                 ..Default::default()
@@ -143,15 +147,15 @@ async fn test_export_files_waits_behind_two_running_exports() {
     context.commit().await.unwrap();
 
     let producer = RecordingProducer::default();
-    let reporter = ProgressReporter::new(&producer, None, "task-3".to_string(), 7);
+    let reporter = ProgressReporter::new(&producer, None, "task-3".to_string(), Uuid::from_u128(7));
     export_files(
         test_app.db.clone(),
         &storage,
         &producer,
         &reporter,
         "task-3",
-        7,
-        &[1],
+        Uuid::from_u128(7),
+        &[Uuid::from_u128(1)],
         "en",
     )
     .await
@@ -160,7 +164,13 @@ async fn test_export_files_waits_behind_two_running_exports() {
     let events = producer.0.into_inner().unwrap();
     assert_eq!(events[0]["data"]["status"], "running");
     assert_eq!(events[1]["task"]["type"], "ExportFiles");
-    assert!(storage.stat("export/7/task-3.zip").await.unwrap().is_none());
+    assert!(
+        storage
+            .stat("export/00000000-0000-0000-0000-000000000007/task-3.zip")
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -171,9 +181,9 @@ async fn test_export_files_stops_when_cancelled() {
     upload_repository::create(
         &context,
         Upload {
-            user_id: 7,
+            user_id: Uuid::from_u128(7),
             kind: "export".to_string(),
-            object_key: "export/7/task-1.zip".to_string(),
+            object_key: "export/00000000-0000-0000-0000-000000000007/task-1.zip".to_string(),
             content_type: "application/zip".to_string(),
             status: "cancelled".to_string(),
             ..Default::default()
@@ -184,15 +194,15 @@ async fn test_export_files_stops_when_cancelled() {
     context.commit().await.unwrap();
 
     let producer = RecordingProducer::default();
-    let reporter = ProgressReporter::new(&producer, None, "task-1".to_string(), 7);
+    let reporter = ProgressReporter::new(&producer, None, "task-1".to_string(), Uuid::from_u128(7));
     export_files(
         test_app.db.clone(),
         &storage,
         &producer,
         &reporter,
         "task-1",
-        7,
-        &[1],
+        Uuid::from_u128(7),
+        &[Uuid::from_u128(1)],
         "en",
     )
     .await
@@ -205,9 +215,12 @@ async fn test_export_files_stops_when_cancelled() {
         "Export cancelled"
     );
     let context = Context::builder(test_app.begin_transaction().await).build();
-    let upload = upload_repository::find_by_object_key(&context, "export/7/task-1.zip")
-        .await
-        .unwrap();
+    let upload = upload_repository::find_by_object_key(
+        &context,
+        "export/00000000-0000-0000-0000-000000000007/task-1.zip",
+    )
+    .await
+    .unwrap();
     assert!(upload.is_none());
 }
 
@@ -227,7 +240,7 @@ async fn test_generate_thumbnail_stores_small_image() {
     let upload = upload_repository::create(
         &context,
         Upload {
-            user_id: 7,
+            user_id: Uuid::from_u128(7),
             kind: "file".to_string(),
             object_key: "file/7/photo.png".to_string(),
             content_type: "image/png".to_string(),

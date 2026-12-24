@@ -1,6 +1,7 @@
 use axum::extract::Path;
 use axum::http::HeaderMap;
 use axum::{Extension, Json};
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -51,12 +52,12 @@ pub async fn create_passkey(
     path = "/api/v1/user/profile/passkeys/{id}/",
     tags = ["Passkey"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = 204), (status = 404, body = ErrorDTO)),
 )]
 pub async fn delete_passkey(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     delete_passkey_use_case::execute(&context, id).await
 }

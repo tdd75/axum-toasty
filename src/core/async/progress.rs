@@ -1,4 +1,5 @@
 use std::time::Duration;
+use uuid::Uuid;
 
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
@@ -29,7 +30,7 @@ pub enum TaskStatus {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct TaskProgress {
     pub task_id: String,
-    pub user_id: i32,
+    pub user_id: Uuid,
     pub percent: u8,
     pub status: TaskStatus,
     pub message: String,
@@ -53,7 +54,7 @@ pub struct ProgressReporter<'a> {
     producer: &'a dyn MessageProducer,
     redis_url: Option<String>,
     task_id: String,
-    user_id: i32,
+    user_id: Uuid,
     _heartbeat: Option<Heartbeat>,
 }
 
@@ -72,7 +73,7 @@ impl<'a> ProgressReporter<'a> {
         producer: &'a dyn MessageProducer,
         redis_url: Option<String>,
         task_id: String,
-        user_id: i32,
+        user_id: Uuid,
     ) -> Self {
         // Lets readers tell a running task from one whose process died, e.g. in a redeploy.
         let heartbeat = redis_url.clone().map(|redis_url| {
@@ -189,7 +190,7 @@ pub async fn mark_task_queued(redis_url: &str, task_id: &str) {
 pub async fn uncached_status(
     redis_url: &str,
     task_id: &str,
-    user_id: i32,
+    user_id: Uuid,
     locale: &str,
 ) -> Option<BroadcastMessage> {
     if is_task_alive(redis_url, task_id).await.unwrap_or(true) {

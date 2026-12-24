@@ -1,8 +1,8 @@
 {
-  "title": "axum-toasty",
-  "uid": "axum-toasty",
+  "title": "axum_toasty",
+  "uid": "axum_toasty",
   "tags": [
-    "axum-toasty"
+    "axum_toasty"
   ],
   "timezone": "browser",
   "refresh": "30s",
@@ -219,7 +219,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "sum(count_over_time({service_name=\"axum-toasty\", deployment_environment=\"$env\"} | detected_level=\"error\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"axum_toasty\", deployment_environment=\"$env\"} | detected_level=\"error\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -410,7 +410,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "sum by (detected_level) (count_over_time({service_name=\"axum-toasty\", deployment_environment=\"$env\"} [$__auto]))",
+          "expr": "sum by (detected_level) (count_over_time({service_name=\"axum_toasty\", deployment_environment=\"$env\"} [$__auto]))",
           "legendFormat": "{{detected_level}}",
           "queryType": "range"
         }
@@ -500,7 +500,7 @@
             "type": "loki",
             "uid": "grafanacloud-logs"
           },
-          "expr": "{service_name=\"axum-toasty\", deployment_environment=\"$env\"} | detected_level=~\"warn|error\"",
+          "expr": "{service_name=\"axum_toasty\", deployment_environment=\"$env\"} | detected_level=~\"warn|error\"",
           "queryType": "range"
         }
       ],
@@ -533,7 +533,7 @@
             "uid": "grafanacloud-traces"
           },
           "queryType": "traceql",
-          "query": "{resource.service.name=\"axum-toasty\" && resource.deployment.environment=\"$env\" && kind=server} | select(span.http.route, span.http.response.status_code)",
+          "query": "{resource.service.name=\"axum_toasty\" && resource.deployment.environment=\"$env\" && kind=server} | select(span.http.route, span.http.response.status_code)",
           "limit": 20,
           "tableType": "traces"
         }

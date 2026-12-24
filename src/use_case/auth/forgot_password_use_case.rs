@@ -1,4 +1,4 @@
-use crate::model::password_reset_token::PasswordResetToken;
+use crate::model::auth::password_reset_token::PasswordResetToken;
 use crate::{
     config::setting::MessageType,
     core::{
@@ -9,20 +9,21 @@ use crate::{
     },
     dto::auth_dto::ForgotPasswordDTO,
     model::user::User,
-    repository::password_reset_repository,
-    service::{auth_service, user_service},
+    repository::auth::password_reset_repository,
+    service::{auth::verification_service, user_service},
 };
 use axum::http::{HeaderMap, StatusCode};
 use chrono::Duration;
 use rand::RngExt;
 use rust_i18n::t;
+use uuid::Uuid;
 
 pub async fn execute(
     context: &Context,
     dto: ForgotPasswordDTO,
     headers: &HeaderMap,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
-    auth_service::check_turnstile(context, headers, "forgot_password").await?;
+    verification_service::check_turnstile(context, headers, "forgot_password").await?;
     // Validate email format
     user_service::validate_email_format(&dto.email, &context.locale)?;
 
@@ -57,9 +58,9 @@ pub async fn execute(
 
     // Save OTP to database
     let expires_at =
-        chrono::Utc::now() + Duration::minutes(auth_service::RESET_OTP_EXPIRES_MINUTES);
+        chrono::Utc::now() + Duration::minutes(crate::constant::RESET_OTP_EXPIRES_MINUTES);
     let reset_token = PasswordResetToken {
-        id: 0, // Auto-incremented
+        id: Uuid::nil(),
         user_id: user.id,
         token: otp.clone(),
         retry_count: 0,
@@ -90,7 +91,7 @@ async fn send_forgot_password_email(
         body: t!(
             "email.reset.body",
             locale = locale,
-            minutes = auth_service::RESET_OTP_EXPIRES_MINUTES
+            minutes = crate::constant::RESET_OTP_EXPIRES_MINUTES
         )
         .to_string(),
         code: Some(otp.to_string()),

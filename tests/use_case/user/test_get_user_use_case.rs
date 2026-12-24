@@ -1,4 +1,5 @@
 use crate::setup::app::*;
+use uuid::Uuid;
 
 use axum_toasty::core::context::Context;
 use axum_toasty::dto::user_dto::UserCreateDTO;
@@ -40,7 +41,7 @@ async fn test_get_nonexistent_user() -> Result<(), eyre::Report> {
     let context = Context::builder(test_app.begin_transaction().await).build();
 
     // Try to get a user with a non-existent ID
-    let result = get_user_use_case::execute(&context, 999999).await;
+    let result = get_user_use_case::execute(&context, Uuid::from_u128(999999)).await;
 
     // Should return an error
     assert!(result.is_err());

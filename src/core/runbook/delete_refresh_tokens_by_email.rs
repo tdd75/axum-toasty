@@ -4,7 +4,7 @@ use crate::{
     config::setting::Setting,
     core::context::Context,
     repository::{
-        refresh_token_repository::{self, RefreshTokenSearchParams},
+        auth::refresh_token_repository::{self, RefreshTokenSearchParams},
         user_repository,
     },
 };
@@ -73,6 +73,9 @@ async fn delete_refresh_tokens_by_email(
     .map_err(RunbookError::internal_error)?;
 
     refresh_token_repository::delete_by_user_id(context, user.id)
+        .await
+        .map_err(RunbookError::internal_error)?;
+    crate::repository::auth::user_session_repository::delete_by_user_id(context, user.id)
         .await
         .map_err(RunbookError::internal_error)?;
 

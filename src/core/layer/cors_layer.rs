@@ -15,7 +15,7 @@ pub fn get_cors_layer() -> CorsLayer {
             CONTENT_TYPE,
             ACCEPT,
             ACCEPT_LANGUAGE,
-            HeaderName::from_static(crate::service::auth_service::TURNSTILE_HEADER),
+            HeaderName::from_static(crate::constant::TURNSTILE_HEADER),
         ]))
         .allow_methods(AllowMethods::list(vec![
             Method::GET,

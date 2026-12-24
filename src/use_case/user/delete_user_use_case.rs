@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -9,7 +10,7 @@ use crate::{
     service::user_service,
 };
 
-pub async fn execute(context: &Context, user_id: i32) -> Result<ResponseDTO<()>, ErrorDTO> {
+pub async fn execute(context: &Context, user_id: Uuid) -> Result<ResponseDTO<()>, ErrorDTO> {
     if context.user.as_ref().map(|user| user.id) == Some(user_id) {
         return Err(ErrorDTO::new(
             StatusCode::BAD_REQUEST,

@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     constant::UploadKind,
@@ -14,7 +15,7 @@ use crate::{
 /// Renames a file.
 pub async fn execute(
     context: &Context,
-    id: i32,
+    id: Uuid,
     dto: FileUpdateDTO,
 ) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
     let upload = upload_service::find_attached(context, id, UploadKind::File).await?;

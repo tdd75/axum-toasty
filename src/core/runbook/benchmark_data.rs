@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -11,7 +12,7 @@ use crate::{
         folder_repository, upload_repository,
         user_repository::{self, UserSearchParams},
     },
-    service::{auth_service, user_service},
+    service::{auth::session_service, upload_service, user_service},
     util::storage::Storage,
 };
 
@@ -122,7 +123,7 @@ impl Runbook for BenchCleanup {
                 .await
                 .map_err(RunbookError::internal_error)?
                 .into_iter()
-                .flat_map(|upload| std::iter::once(upload.object_key).chain(upload.thumbnail_key))
+                .flat_map(upload_service::stored_keys)
                 .filter(|key| !key.starts_with(SEEDED_KEY_PREFIX))
                 .collect();
             user_service::delete_user(context, user.id)
@@ -209,10 +210,10 @@ async fn seed_user(
         .map_err(RunbookError::internal_error)?;
     }
 
-    let (access, refresh) = auth_service::generate_token_pair(user.id, true)
+    let (access, refresh) = session_service::generate_token_pair(user.id, true)
         .await
         .map_err(|error| RunbookError::internal_error(error.message))?;
-    auth_service::create_refresh_token_record(context, user.id, &refresh, &HeaderMap::new())
+    session_service::create_refresh_token_record(context, user.id, &refresh, &HeaderMap::new())
         .await
         .map_err(|error| RunbookError::internal_error(error.message))?;
 
@@ -225,7 +226,7 @@ async fn seed_user(
 
 fn bench_user(email: String) -> User {
     User {
-        id: 0,
+        id: Uuid::nil(),
         email,
         // No password: benchmark sessions are issued here, never through login.
         password: String::new(),

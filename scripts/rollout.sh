@@ -10,19 +10,28 @@ upstream=$2
 port=$3
 shift 3
 compose=(docker compose "$@")
-edge=$(docker ps -q --filter label=edge | head -n1)
+edge=$(docker ps -q --filter "label=edge=${STACK_NAME:-starter}" | head -n1)
 
 point() {
     if [ -z "$edge" ]; then
         echo "$service: no nginx container labelled edge, not switching" >&2
         return
     fi
-    echo "server $1 resolve;" | docker exec -i "$edge" sh -c \
+    printf 'server %s resolve;\n' "$@" | docker exec -i "$edge" sh -c \
         "cat > /etc/nginx/upstreams/$upstream.conf && nginx -t -q && nginx -s reload"
 }
 
 old=$("${compose[@]}" ps -q "$service")
 count=$(wc -w <<<"$old")
+# The service name would also resolve to the new container as soon as it starts, mixing builds.
+if [ -n "$old" ]; then
+    names=()
+    for id in $old; do
+        name=$(docker inspect -f '{{.Name}}' "$id")
+        names+=("${name#/}:$port")
+    done
+    point "${names[@]}"
+fi
 "${compose[@]}" up -d --no-deps --no-recreate --scale "$service=$((count + 1))" "$service"
 new=$("${compose[@]}" ps -q "$service" | grep -vxF "${old:-none}" || true)
 if [ -z "$new" ]; then

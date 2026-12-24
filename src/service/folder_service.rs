@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
 
 use axum::http::StatusCode;
 use rust_i18n::t;
@@ -14,7 +15,7 @@ use crate::{
 
 const MAX_NAME_CHARS: usize = 255;
 
-fn user_id(context: &Context) -> i32 {
+fn user_id(context: &Context) -> Uuid {
     context
         .user
         .as_ref()
@@ -33,12 +34,12 @@ pub fn not_found(context: &Context) -> ErrorDTO {
 pub struct SharedTree {
     pub root: Folder,
     pub folders: Vec<Folder>,
-    ids: HashSet<i32>,
+    ids: HashSet<Uuid>,
 }
 
 impl SharedTree {
     /// Whether the folder is the shared one or nested inside it.
-    pub fn contains(&self, folder_id: i32) -> bool {
+    pub fn contains(&self, folder_id: Uuid) -> bool {
         self.ids.contains(&folder_id)
     }
 }
@@ -57,7 +58,7 @@ pub async fn find_shared(context: &Context, token: &str) -> Result<SharedTree, E
 }
 
 /// A folder of the current user, or `404`.
-pub async fn find_owned(context: &Context, id: i32) -> Result<Folder, ErrorDTO> {
+pub async fn find_owned(context: &Context, id: Uuid) -> Result<Folder, ErrorDTO> {
     folder_repository::find_by_id(context, id)
         .await
         .map_err(ErrorDTO::map_internal_error)?
@@ -71,7 +72,7 @@ pub async fn find_owned(context: &Context, id: i32) -> Result<Folder, ErrorDTO> 
 }
 
 /// Checks that an optional destination folder belongs to the current user.
-pub async fn ensure_target(context: &Context, folder_id: Option<i32>) -> Result<(), ErrorDTO> {
+pub async fn ensure_target(context: &Context, folder_id: Option<Uuid>) -> Result<(), ErrorDTO> {
     if let Some(id) = folder_id {
         find_owned(context, id).await?;
     }
@@ -91,28 +92,28 @@ pub fn validate_name(context: &Context, name: &str) -> Result<String, ErrorDTO> 
 }
 
 /// The given folders and everything nested inside them.
-pub fn with_descendants(folders: &[Folder], roots: &[i32]) -> Vec<i32> {
-    let mut children: HashMap<i32, Vec<i32>> = HashMap::new();
+pub fn with_descendants(folders: &[Folder], roots: &[Uuid]) -> Vec<Uuid> {
+    let mut children: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
     for folder in folders {
         if let Some(parent) = folder.parent_id {
             children.entry(parent).or_default().push(folder.id);
         }
     }
     let mut seen = HashSet::new();
-    let mut stack: Vec<i32> = roots.to_vec();
+    let mut stack: Vec<Uuid> = roots.to_vec();
     while let Some(id) = stack.pop() {
         if seen.insert(id) {
             stack.extend(children.get(&id).into_iter().flatten());
         }
     }
-    let mut ids: Vec<i32> = seen.into_iter().collect();
+    let mut ids: Vec<Uuid> = seen.into_iter().collect();
     ids.sort_unstable();
     ids
 }
 
 /// Ancestors of a folder from the top level down, ending with the folder itself.
-pub fn path(folders: &[Folder], folder_id: i32) -> Vec<FolderRefDTO> {
-    let by_id: HashMap<i32, &Folder> = folders.iter().map(|folder| (folder.id, folder)).collect();
+pub fn path(folders: &[Folder], folder_id: Uuid) -> Vec<FolderRefDTO> {
+    let by_id: HashMap<Uuid, &Folder> = folders.iter().map(|folder| (folder.id, folder)).collect();
     let mut path = Vec::new();
     let mut current = Some(folder_id);
     while let Some(id) = current {
@@ -132,7 +133,7 @@ pub fn path(folders: &[Folder], folder_id: i32) -> Vec<FolderRefDTO> {
 }
 
 /// Deletes folders with their subfolders, files and stored objects.
-pub async fn delete_folders(context: &Context, roots: &[i32]) -> Result<(), ErrorDTO> {
+pub async fn delete_folders(context: &Context, roots: &[Uuid]) -> Result<(), ErrorDTO> {
     let user_id = user_id(context);
     let folders = folder_repository::find_by_user(context, user_id)
         .await
@@ -159,9 +160,7 @@ pub async fn delete_folders(context: &Context, roots: &[i32]) -> Result<(), Erro
 
     if !uploads.is_empty() {
         let storage = upload_service::storage(context)?;
-        let keys = uploads
-            .into_iter()
-            .flat_map(|upload| std::iter::once(upload.object_key).chain(upload.thumbnail_key));
+        let keys = uploads.into_iter().flat_map(upload_service::stored_keys);
         storage.delete_many(keys).await;
     }
     Ok(())

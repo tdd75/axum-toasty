@@ -1,8 +1,8 @@
 use crate::{
     core::{context::Context, db::instrumented::InstrumentedDb},
     repository::{
-        passkey_challenge_repository,
-        refresh_token_repository::{self, RefreshTokenSearchParams},
+        auth::passkey_challenge_repository,
+        auth::refresh_token_repository::{self, RefreshTokenSearchParams},
     },
 };
 use toasty::Db;

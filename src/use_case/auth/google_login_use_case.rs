@@ -7,8 +7,11 @@ use crate::{
     core::{context::Context, dto::error_dto::ErrorDTO},
     model::user::User,
     repository::user_repository,
-    service::{auth_service, user_service},
-    util::google_oauth::{self, GoogleProfile},
+    service::{
+        auth::{cookie_service, google_service, session_service},
+        user_service,
+    },
+    util::google::{self, oauth::GoogleProfile},
 };
 
 /// Finishes the Google redirect and returns the auth cookies to set.
@@ -38,11 +41,11 @@ pub async fn execute(
             t!("auth.google_unavailable", locale = &context.locale).to_string(),
         ));
     };
-    let profile = google_oauth::fetch_profile(
+    let profile = google::oauth::fetch_profile(
         setting.google_api_url.as_deref(),
         client_id,
         client_secret,
-        &auth_service::google_redirect_uri(&setting),
+        &google_service::google_redirect_uri(&setting),
         code,
     )
     .await
@@ -109,10 +112,9 @@ pub async fn sign_in(
         .map_err(ErrorDTO::map_internal_error)?,
     };
 
-    auth_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
-    let (access, refresh) = auth_service::generate_token_pair(user.id, true).await?;
-    auth_service::create_refresh_token_record(context, user.id, &refresh, headers).await?;
+    session_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
+    let (access, refresh) = session_service::open_session(context, user.id, true, headers).await?;
     let mut cookies = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut cookies, &access, &refresh, true);
+    cookie_service::set_auth_cookies(&mut cookies, &access, &refresh, true);
     Ok(cookies)
 }

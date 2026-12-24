@@ -111,7 +111,7 @@ async fn test_run_runbook_endpoint_executes_delete_refresh_tokens_by_email_for_a
         .unwrap();
 
     for token in ["target_token_1", "target_token_2"] {
-        axum_toasty::model::refresh_token::RefreshToken::create()
+        axum_toasty::model::auth::refresh_token::RefreshToken::create()
             .user_id(target_user.id)
             .token(token.to_string())
             .expires_at((Utc::now() + Duration::hours(1)).to_rfc3339())
@@ -120,7 +120,7 @@ async fn test_run_runbook_endpoint_executes_delete_refresh_tokens_by_email_for_a
             .unwrap();
     }
 
-    axum_toasty::model::refresh_token::RefreshToken::create()
+    axum_toasty::model::auth::refresh_token::RefreshToken::create()
         .user_id(other_user.id)
         .token("other_token".to_string())
         .expires_at((Utc::now() + Duration::hours(1)).to_rfc3339())
@@ -155,8 +155,8 @@ async fn test_run_runbook_endpoint_executes_delete_refresh_tokens_by_email_for_a
             .contains("Deleted 2 refresh token(s)")
     );
 
-    let target_tokens = axum_toasty::model::refresh_token::RefreshToken::filter(
-        axum_toasty::model::refresh_token::RefreshToken::fields()
+    let target_tokens = axum_toasty::model::auth::refresh_token::RefreshToken::filter(
+        axum_toasty::model::auth::refresh_token::RefreshToken::fields()
             .user_id()
             .eq(target_user.id),
     )
@@ -165,8 +165,8 @@ async fn test_run_runbook_endpoint_executes_delete_refresh_tokens_by_email_for_a
     .unwrap();
     assert!(target_tokens.is_empty());
 
-    let other_tokens = axum_toasty::model::refresh_token::RefreshToken::filter(
-        axum_toasty::model::refresh_token::RefreshToken::fields()
+    let other_tokens = axum_toasty::model::auth::refresh_token::RefreshToken::filter(
+        axum_toasty::model::auth::refresh_token::RefreshToken::fields()
             .user_id()
             .eq(other_user.id),
     )

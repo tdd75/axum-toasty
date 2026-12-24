@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use uuid::Uuid;
 
 use eyre::Result;
 use toasty::Executor;
@@ -20,6 +21,7 @@ pub async fn create(context: &Context, upload: Upload) -> Result<Upload> {
         .folder_id(upload.folder_id)
         .name(upload.name.as_deref().map(nfc))
         .thumbnail_key(upload.thumbnail_key)
+        .storyboard_key(upload.storyboard_key)
         .share_token(upload.share_token)
         .content_type(upload.content_type)
         .size(upload.size)
@@ -29,7 +31,7 @@ pub async fn create(context: &Context, upload: Upload) -> Result<Upload> {
         .await?)
 }
 
-pub async fn find_by_id(context: &Context, id: i32) -> Result<Option<Upload>> {
+pub async fn find_by_id(context: &Context, id: Uuid) -> Result<Option<Upload>> {
     let mut txn = context.txn();
     Ok(Upload::filter(Upload::fields().id().eq(id))
         .first()
@@ -55,7 +57,7 @@ pub async fn find_by_share_token(context: &Context, token: &str) -> Result<Optio
         .await?)
 }
 
-pub async fn find_by_user(context: &Context, user_id: i32) -> Result<Vec<Upload>> {
+pub async fn find_by_user(context: &Context, user_id: Uuid) -> Result<Vec<Upload>> {
     let mut txn = context.txn();
     Ok(Query::<List<Upload>>::all()
         .filter(Upload::fields().user_id().eq(user_id))
@@ -79,7 +81,7 @@ pub async fn find_stale(
 /// The user's exports queued or running since `created_after`, oldest first.
 pub async fn find_unfinished_exports(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
     status: &str,
     created_after: &str,
@@ -105,6 +107,20 @@ pub async fn update_thumbnail(
     upload
         .update()
         .thumbnail_key(Some(thumbnail_key.to_string()))
+        .exec(&mut txn)
+        .await?;
+    Ok(upload)
+}
+
+pub async fn update_storyboard(
+    context: &Context,
+    mut upload: Upload,
+    storyboard_key: &str,
+) -> Result<Upload> {
+    let mut txn = context.txn();
+    upload
+        .update()
+        .storyboard_key(Some(storyboard_key.to_string()))
         .exec(&mut txn)
         .await?;
     Ok(upload)
@@ -137,7 +153,7 @@ pub async fn update_name(context: &Context, mut upload: Upload, name: String) ->
 pub async fn update_folder(
     context: &Context,
     mut upload: Upload,
-    folder_id: Option<i32>,
+    folder_id: Option<Uuid>,
 ) -> Result<Upload> {
     let mut txn = context.txn();
     upload.update().folder_id(folder_id).exec(&mut txn).await?;
@@ -157,6 +173,7 @@ pub async fn update_content(
         .content_type(content_type)
         .size(size)
         .thumbnail_key(None)
+        .storyboard_key(None)
         .exec(&mut txn)
         .await?;
     Ok(upload)
@@ -193,9 +210,9 @@ pub enum UploadOrderByField {
 #[allow(clippy::too_many_arguments)]
 pub async fn search_by_user(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
-    folder: Option<Option<i32>>,
+    folder: Option<Option<Uuid>>,
     name: Option<&str>,
     extensions: &[&str],
     content_type_prefixes: Option<&[&str]>,
@@ -301,9 +318,9 @@ pub async fn delete(context: &Context, upload: Upload) -> Result<()> {
 
 pub async fn find_attached_by_ids(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
-    ids: &[i32],
+    ids: &[Uuid],
 ) -> Result<Vec<Upload>> {
     let mut txn = context.txn();
     Ok(Query::<List<Upload>>::all()
@@ -322,9 +339,9 @@ pub async fn find_attached_by_ids(
 
 pub async fn find_attached_in_folders(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
-    folder_ids: &[i32],
+    folder_ids: &[Uuid],
 ) -> Result<Vec<Upload>> {
     if folder_ids.is_empty() {
         return Ok(Vec::new());
@@ -350,9 +367,9 @@ pub async fn find_attached_in_folders(
 /// Attached uploads directly inside one folder; `None` is the top level.
 pub async fn find_attached_in_folder(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
-    folder_id: Option<i32>,
+    folder_id: Option<Uuid>,
 ) -> Result<Vec<Upload>> {
     let mut txn = context.txn();
     let query = Query::<List<Upload>>::all()
@@ -384,8 +401,25 @@ pub async fn find_attached_without_thumbnail(context: &Context, kind: &str) -> R
         .await?)
 }
 
+pub async fn find_attached_without_storyboard(
+    context: &Context,
+    kind: &str,
+) -> Result<Vec<Upload>> {
+    let mut txn = context.txn();
+    Ok(Query::<List<Upload>>::all()
+        .filter(Upload::fields().kind().eq(kind))
+        .filter(
+            Upload::fields()
+                .status()
+                .eq(crate::constant::UPLOAD_STATUS_ATTACHED),
+        )
+        .filter(Upload::fields().storyboard_key().is_none())
+        .exec(&mut txn)
+        .await?)
+}
+
 /// Bytes a user holds for a kind, counting uploads still in progress.
-pub async fn used_bytes(context: &Context, user_id: i32, kind: &str) -> Result<u64> {
+pub async fn used_bytes(context: &Context, user_id: Uuid, kind: &str) -> Result<u64> {
     let uploads = counted_uploads(context, user_id, kind).await?;
     Ok(uploads.iter().map(|upload| upload.size.max(0) as u64).sum())
 }
@@ -393,7 +427,7 @@ pub async fn used_bytes(context: &Context, user_id: i32, kind: &str) -> Result<u
 /// Bytes used, as for quotas, and the extensions of attached uploads, most common first.
 pub async fn used_bytes_and_extensions(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     kind: &str,
 ) -> Result<(u64, Vec<String>)> {
     let uploads = counted_uploads(context, user_id, kind).await?;
@@ -426,7 +460,7 @@ fn extension_of(name: &str) -> Option<String> {
     .then(|| extension.to_lowercase())
 }
 
-async fn counted_uploads(context: &Context, user_id: i32, kind: &str) -> Result<Vec<Upload>> {
+async fn counted_uploads(context: &Context, user_id: Uuid, kind: &str) -> Result<Vec<Upload>> {
     let mut txn = context.txn();
     Ok(Query::<List<Upload>>::all()
         .filter(Upload::fields().user_id().eq(user_id))
@@ -470,9 +504,9 @@ fn live_uploads(kind: &str) -> Query<List<Upload>> {
 
 pub async fn usage_by_users(
     context: &Context,
-    user_ids: &[i32],
+    user_ids: &[Uuid],
     kind: &str,
-) -> Result<HashMap<i32, UploadUsage>> {
+) -> Result<HashMap<Uuid, UploadUsage>> {
     let mut usage = HashMap::new();
     if user_ids.is_empty() {
         return Ok(usage);

@@ -7,8 +7,11 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::auth_dto::{LoginDTO, TokenPairDTO},
-    service::{auth_service, user_service},
-    util::password::verify_password,
+    service::{
+        auth::{cookie_service, session_service, verification_service},
+        user_service,
+    },
+    util::auth::password::verify_password,
 };
 
 pub async fn execute(
@@ -16,7 +19,7 @@ pub async fn execute(
     dto: LoginDTO,
     headers: HeaderMap,
 ) -> Result<ResponseDTO<TokenPairDTO>, ErrorDTO> {
-    auth_service::check_turnstile(context, &headers, "login").await?;
+    verification_service::check_turnstile(context, &headers, "login").await?;
     let user = user_service::find_by_email(context, &dto.email)
         .await?
         .ok_or_else(|| {
@@ -36,7 +39,7 @@ pub async fn execute(
             )
         })?;
 
-    auth_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
+    session_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
 
     if user.email_verified_at.is_none() {
         // A fresh link each time, so an expired one never locks the owner out.
@@ -54,11 +57,8 @@ pub async fn execute(
         ));
     }
 
-    let (access, refresh): (String, String) =
-        auth_service::generate_token_pair(user.id, dto.remember).await?;
-
-    // Save refresh token to database
-    auth_service::create_refresh_token_record(context, user.id, &refresh, &headers).await?;
+    let (access, refresh) =
+        session_service::open_session(context, user.id, dto.remember, &headers).await?;
 
     let response_data = TokenPairDTO {
         access: access.clone(),
@@ -66,7 +66,7 @@ pub async fn execute(
     };
 
     let mut response_headers = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut response_headers, &access, &refresh, dto.remember);
+    cookie_service::set_auth_cookies(&mut response_headers, &access, &refresh, dto.remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::OK,

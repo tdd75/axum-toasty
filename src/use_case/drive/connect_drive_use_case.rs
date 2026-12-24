@@ -7,7 +7,10 @@ use crate::{
     model::drive_account::DriveAccount,
     repository::drive_account_repository,
     service::drive_service,
-    util::google_drive::{self, DriveClient, DriveEndpoints},
+    util::google::{
+        self,
+        drive::{DriveClient, DriveEndpoints},
+    },
 };
 
 /// Finishes the Google consent and stores the Drive connection for the user who started it.
@@ -32,7 +35,7 @@ pub async fn execute(
 
     let credentials = drive_service::require_credentials(context)?;
     let endpoints = DriveEndpoints::from_setting(&Setting::new());
-    let tokens = google_drive::exchange_code(
+    let tokens = google::drive::exchange_code(
         &endpoints,
         &credentials.client_id,
         &credentials.client_secret,

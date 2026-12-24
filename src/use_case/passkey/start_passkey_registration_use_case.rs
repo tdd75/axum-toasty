@@ -8,17 +8,21 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::passkey_dto::PasskeyRegistrationOptionsDTO,
-    repository::passkey_repository,
-    service::{auth_service, passkey_service},
+    repository::auth::passkey_repository,
+    service::{auth::passkey_service, auth::session_service},
 };
 
 pub async fn execute(
     context: &Context,
 ) -> Result<ResponseDTO<PasskeyRegistrationOptionsDTO>, ErrorDTO> {
-    let user = auth_service::require_user(context)?;
-    let existing: Vec<CredentialID> = passkey_repository::find_by_user(context, user.id)
+    let user = session_service::require_user(context)?;
+    let passkeys = passkey_repository::find_by_user(context, user.id)
         .await
-        .map_err(ErrorDTO::map_internal_error)?
+        .map_err(ErrorDTO::map_internal_error)?;
+    let handle = passkeys
+        .first()
+        .map_or(user.id, |passkey| passkey.user_handle);
+    let existing: Vec<CredentialID> = passkeys
         .into_iter()
         .filter_map(|p| serde_json::from_str::<webauthn_rs::prelude::Passkey>(&p.credential).ok())
         .map(|p| p.cred_id().clone())
@@ -27,7 +31,7 @@ pub async fn execute(
     let display_name = user.resolved_display_name();
     let (mut options, state) = passkey_service::relying_party()?
         .start_passkey_registration(
-            user_handle(user.id),
+            handle,
             &user.email,
             if display_name.is_empty() {
                 &user.email
@@ -48,9 +52,4 @@ pub async fn execute(
         StatusCode::OK,
         PasskeyRegistrationOptionsDTO { token, options },
     ))
-}
-
-/// Stable WebAuthn user handle for an account.
-pub fn user_handle(user_id: i32) -> uuid::Uuid {
-    uuid::Uuid::from_u128(user_id as u128)
 }

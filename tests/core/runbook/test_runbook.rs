@@ -1,5 +1,6 @@
 use axum_toasty::core::runbook;
 use chrono::{Duration, Utc};
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -62,7 +63,7 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
             avatar: None,
             email: "target@example.com".to_string(),
             password: "hashed".to_string(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -88,7 +89,7 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
             avatar: None,
             email: "other@example.com".to_string(),
             password: "hashed".to_string(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             updated_at: None,
             created_user_id: None,
@@ -106,13 +107,14 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
     .unwrap();
 
     for token in ["target_token_1", "target_token_2"] {
-        axum_toasty::repository::refresh_token_repository::create(
+        axum_toasty::repository::auth::refresh_token_repository::create(
             &context,
-            axum_toasty::model::refresh_token::RefreshToken {
+            axum_toasty::model::auth::refresh_token::RefreshToken {
                 user_id: target_user.id,
                 token: token.to_string(),
+                session_id: None,
                 expires_at: (Utc::now() + Duration::hours(1)).to_rfc3339(),
-                id: 0,
+                id: Uuid::nil(),
                 created_at: None,
 
                 user: toasty::Deferred::default(),
@@ -123,13 +125,14 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
         .await
         .unwrap();
     }
-    axum_toasty::repository::refresh_token_repository::create(
+    axum_toasty::repository::auth::refresh_token_repository::create(
         &context,
-        axum_toasty::model::refresh_token::RefreshToken {
+        axum_toasty::model::auth::refresh_token::RefreshToken {
             user_id: other_user.id,
             token: "other_token".to_string(),
+            session_id: None,
             expires_at: (Utc::now() + Duration::hours(1)).to_rfc3339(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
 
             user: toasty::Deferred::default(),
@@ -151,18 +154,18 @@ async fn delete_refresh_tokens_by_email_removes_only_target_users_tokens() {
     .unwrap();
 
     let mut db = test_app.db.clone();
-    let target_tokens = axum_toasty::model::refresh_token::RefreshToken::all()
+    let target_tokens = axum_toasty::model::auth::refresh_token::RefreshToken::all()
         .filter(
-            axum_toasty::model::refresh_token::RefreshToken::fields()
+            axum_toasty::model::auth::refresh_token::RefreshToken::fields()
                 .user_id()
                 .eq(target_user.id),
         )
         .exec(&mut db)
         .await
         .unwrap();
-    let other_tokens = axum_toasty::model::refresh_token::RefreshToken::all()
+    let other_tokens = axum_toasty::model::auth::refresh_token::RefreshToken::all()
         .filter(
-            axum_toasty::model::refresh_token::RefreshToken::fields()
+            axum_toasty::model::auth::refresh_token::RefreshToken::fields()
                 .user_id()
                 .eq(other_user.id),
         )

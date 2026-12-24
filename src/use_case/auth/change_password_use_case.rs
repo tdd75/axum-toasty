@@ -8,8 +8,11 @@ use crate::{
     },
     dto::auth_dto::ChangePasswordDTO,
     repository::user_repository,
-    service::{auth_service, user_service},
-    util::password::{hash_password_string, verify_password},
+    service::{
+        auth::{cookie_service, session_service},
+        user_service,
+    },
+    util::auth::password::{hash_password_string, verify_password},
 };
 
 pub async fn execute(
@@ -50,13 +53,13 @@ pub async fn execute(
         .map_err(ErrorDTO::map_internal_error)?;
 
     // Sign out every other device, then keep this one signed in with fresh tokens.
-    let remember =
-        auth_service::read_cookie(&headers, "refresh_token").is_none_or(auth_service::remembers);
-    auth_service::revoke_sessions(context, user.id).await?;
-    let (access, refresh) = auth_service::generate_token_pair(user.id, remember).await?;
-    auth_service::create_refresh_token_record(context, user.id, &refresh, &headers).await?;
+    let remember = cookie_service::read_cookie(&headers, "refresh_token")
+        .is_none_or(cookie_service::remembers);
+    session_service::revoke_sessions(context, user.id).await?;
+    let (access, refresh) =
+        session_service::open_session(context, user.id, remember, &headers).await?;
     let mut cookies = HeaderMap::new();
-    auth_service::set_auth_cookies(&mut cookies, &access, &refresh, remember);
+    cookie_service::set_auth_cookies(&mut cookies, &access, &refresh, remember);
 
     Ok(ResponseDTO::with_headers(
         StatusCode::NO_CONTENT,

@@ -8,9 +8,10 @@ mod refresh_token_use_case_tests {
             auth_dto::{LoginDTO, RefreshTokenDTO},
             user_dto::UserCreateDTO,
         },
-        repository::refresh_token_repository,
+        repository::auth::refresh_token_repository,
         use_case::auth::{login_use_case, refresh_token_use_case},
     };
+    use uuid::Uuid;
 
     #[tokio::test]
     async fn test_refresh_token_success_with_cookie() {
@@ -170,9 +171,9 @@ mod refresh_token_use_case_tests {
 
         // Create a JWT token with non-existent user ID
         use axum_toasty::config::setting::Setting;
-        use axum_toasty::util::jwt::encode_token;
+        use axum_toasty::util::auth::jwt::encode_token;
 
-        let fake_user_id = 99999;
+        let fake_user_id = Uuid::from_u128(99999);
         let setting = Setting::new();
         let fake_token = encode_token(
             fake_user_id,

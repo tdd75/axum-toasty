@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -13,7 +14,7 @@ use crate::{
 /// Renames a folder.
 pub async fn execute(
     context: &Context,
-    id: i32,
+    id: Uuid,
     dto: FolderUpdateDTO,
 ) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     let folder = folder_service::find_owned(context, id).await?;

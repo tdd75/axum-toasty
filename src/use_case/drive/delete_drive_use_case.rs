@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -7,16 +8,16 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     service::drive_service,
-    util::google_drive::{self, DriveEndpoints},
+    util::google::{self, drive::DriveEndpoints},
 };
 
 /// Disconnects Google Drive and withdraws the app's access; copied files are kept on both sides.
-pub async fn execute(context: &Context, user_id: i32) -> Result<ResponseDTO<()>, ErrorDTO> {
+pub async fn execute(context: &Context, user_id: Uuid) -> Result<ResponseDTO<()>, ErrorDTO> {
     let account = drive_service::find_account(context, user_id).await?;
     if drive_service::credentials(&Setting::new()).is_some()
         && let Ok(token) = drive_service::open_token(&account.refresh_token)
         && let Err(error) =
-            google_drive::revoke(&DriveEndpoints::from_setting(&Setting::new()), &token).await
+            google::drive::revoke(&DriveEndpoints::from_setting(&Setting::new()), &token).await
     {
         tracing::warn!("Could not revoke Google Drive access: {error}");
     }

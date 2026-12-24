@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -8,13 +9,13 @@ use crate::{
     },
     dto::drive_dto::{DriveItemDTO, DriveItemQuery},
     service::drive_service,
-    util::google_drive::DriveEndpoints,
+    util::google::drive::DriveEndpoints,
 };
 
 /// Lists a Drive folder so the user can pick folders to copy between; Google Docs files are left out.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     query: DriveItemQuery,
 ) -> Result<ResponseDTO<Vec<DriveItemDTO>>, ErrorDTO> {
     let credentials = drive_service::require_credentials(context)?;

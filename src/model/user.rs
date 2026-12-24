@@ -1,10 +1,11 @@
 use toasty::Model;
+use uuid::Uuid;
 
 #[derive(Debug, Model, Clone, Default)]
 pub struct User {
     #[key]
     #[auto]
-    pub id: i32,
+    pub id: Uuid,
 
     #[unique]
     pub email: String,
@@ -21,8 +22,8 @@ pub struct User {
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
 
-    pub created_user_id: Option<i32>,
-    pub updated_user_id: Option<i32>,
+    pub created_user_id: Option<Uuid>,
+    pub updated_user_id: Option<Uuid>,
 
     pub role: String,
 
@@ -38,10 +39,10 @@ pub struct User {
 
     #[has_many(pair = user)]
     pub password_reset_tokens:
-        toasty::Deferred<Vec<crate::model::password_reset_token::PasswordResetToken>>,
+        toasty::Deferred<Vec<crate::model::auth::password_reset_token::PasswordResetToken>>,
 
     #[has_many(pair = user)]
-    pub refresh_tokens: toasty::Deferred<Vec<crate::model::refresh_token::RefreshToken>>,
+    pub refresh_tokens: toasty::Deferred<Vec<crate::model::auth::refresh_token::RefreshToken>>,
 }
 
 impl User {

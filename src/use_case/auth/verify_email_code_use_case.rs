@@ -6,7 +6,10 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::auth_dto::{VerifyEmailCodeDTO, VerifyEmailResultDTO},
-    service::{auth_service, user_service},
+    service::{
+        auth::{session_service, verification_service},
+        user_service,
+    },
 };
 
 pub async fn execute(
@@ -24,10 +27,10 @@ pub async fn execute(
             VerifyEmailResultDTO { signed_in: false },
         ));
     }
-    let user = auth_service::check_verify_code(context, &dto.email, &dto.code).await?;
-    auth_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
+    let user = verification_service::check_verify_code(context, &dto.email, &dto.code).await?;
+    session_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
     let user = user_service::confirm_email(context, user).await?;
-    let cookies = auth_service::start_session(context, user.id, headers).await?;
+    let cookies = session_service::start_session(context, user.id, headers).await?;
     Ok(ResponseDTO::with_headers(
         StatusCode::OK,
         VerifyEmailResultDTO { signed_in: true },

@@ -2,6 +2,7 @@ use axum::http::StatusCode;
 use axum_toasty::config::setting::Setting;
 use reqwest::Client;
 use serde_json::{Value, json};
+use uuid::Uuid;
 use webauthn_authenticator_rs::{WebauthnAuthenticator, prelude::Url, softpasskey::SoftPasskey};
 use webauthn_rs::prelude::{
     CreationChallengeResponse, PublicKeyCredential, RequestChallengeResponse,
@@ -9,7 +10,7 @@ use webauthn_rs::prelude::{
 
 use crate::setup::app::TestApp;
 
-async fn signed_in(test_app: &TestApp) -> (String, i32) {
+async fn signed_in(test_app: &TestApp) -> (String, Uuid) {
     let login = crate::setup::fixture::sign_up(
         test_app,
         &json!({ "email": "keyholder@example.com", "password": "password123@" }),
@@ -28,7 +29,10 @@ async fn signed_in(test_app: &TestApp) -> (String, i32) {
         .json::<Value>()
         .await
         .unwrap();
-    (access, profile["id"].as_i64().unwrap() as i32)
+    (
+        access,
+        profile["id"].as_str().unwrap().parse::<Uuid>().unwrap(),
+    )
 }
 
 #[tokio::test]
@@ -83,8 +87,7 @@ async fn test_passkey_register_sign_in_and_delete() {
     let options: RequestChallengeResponse = serde_json::from_value(options).unwrap();
     let mut assertion: PublicKeyCredential =
         authenticator.do_authentication(origin, options).unwrap();
-    assertion.response.user_handle =
-        Some(uuid::Uuid::from_u128(user_id as u128).as_bytes().to_vec());
+    assertion.response.user_handle = Some(user_id.as_bytes().to_vec());
     let signed_in = client
         .post(format!("{base}/api/v1/auth/passkey/"))
         .json(&json!({ "token": start["token"], "credential": assertion }))
@@ -106,7 +109,7 @@ async fn test_passkey_register_sign_in_and_delete() {
     let deleted = client
         .delete(format!(
             "{base}/api/v1/user/profile/passkeys/{}/",
-            passkey["id"]
+            passkey["id"].as_str().unwrap()
         ))
         .bearer_auth(&access)
         .send()

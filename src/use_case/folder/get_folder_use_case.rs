@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -10,7 +11,7 @@ use crate::{
     service::folder_service,
 };
 
-pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
+pub async fn execute(context: &Context, id: Uuid) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     let folder = folder_service::find_owned(context, id).await?;
     let folders = folder_repository::find_by_user(context, folder.user_id)
         .await

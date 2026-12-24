@@ -4,8 +4,9 @@ use axum_toasty::dto::user_dto::{
 };
 use axum_toasty::model::user::User;
 use chrono::Utc;
+use uuid::Uuid;
 
-fn sample_user(id: i32, email: &str) -> User {
+fn sample_user(id: Uuid, email: &str) -> User {
     let now = Utc::now().to_rfc3339();
     User {
         email_verified_at: None,
@@ -32,21 +33,21 @@ fn sample_user(id: i32, email: &str) -> User {
 
 #[test]
 fn converts_model_to_user_simple_dto() {
-    let dto = UserSimpleDTO::from(sample_user(1, "simple@example.com"));
-    assert_eq!(dto.id, 1);
+    let dto = UserSimpleDTO::from(sample_user(Uuid::from_u128(1), "simple@example.com"));
+    assert_eq!(dto.id, Uuid::from_u128(1));
     assert_eq!(dto.email, "simple@example.com");
 }
 
 #[test]
 fn converts_user_with_relations_to_user_dto() {
     let dto: UserDTO = UserWithRelations {
-        model: sample_user(1, "user@example.com"),
-        created_user: Some(sample_user(2, "creator@example.com")),
-        updated_user: Some(sample_user(3, "updater@example.com")),
+        model: sample_user(Uuid::from_u128(1), "user@example.com"),
+        created_user: Some(sample_user(Uuid::from_u128(2), "creator@example.com")),
+        updated_user: Some(sample_user(Uuid::from_u128(3), "updater@example.com")),
     }
     .into();
 
-    assert_eq!(dto.id, 1);
+    assert_eq!(dto.id, Uuid::from_u128(1));
     assert_eq!(dto.email, "user@example.com");
     assert_eq!(
         dto.created_user.as_ref().unwrap().email,
@@ -94,13 +95,13 @@ fn creates_user_list_dto() {
     let list = UserListDTO {
         items: vec![
             UserWithRelations {
-                model: sample_user(1, "first@example.com"),
+                model: sample_user(Uuid::from_u128(1), "first@example.com"),
                 created_user: None,
                 updated_user: None,
             }
             .into(),
             UserWithRelations {
-                model: sample_user(2, "second@example.com"),
+                model: sample_user(Uuid::from_u128(2), "second@example.com"),
                 created_user: None,
                 updated_user: None,
             }

@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     constant::{UPLOAD_STATUS_ATTACHED, UploadKind},
@@ -9,7 +10,7 @@ use crate::{
 };
 
 /// Returns a short-lived download link to a file inside a shared folder.
-pub async fn execute(context: &Context, token: &str, file_id: i32) -> Result<String, ErrorDTO> {
+pub async fn execute(context: &Context, token: &str, file_id: Uuid) -> Result<String, ErrorDTO> {
     let shared = folder_service::find_shared(context, token).await?;
     let upload = upload_repository::find_by_id(context, file_id)
         .await

@@ -4,27 +4,27 @@ mod reset_password_use_case_tests {
     use axum_toasty::{
         core::context::Context,
         dto::{auth_dto::ResetPasswordDTO, user_dto::UserCreateDTO},
-        model::password_reset_token,
-        repository::{password_reset_repository, user_repository},
-        service::auth_service,
+        model::auth::password_reset_token,
+        repository::{auth::password_reset_repository, user_repository},
         use_case::{auth::reset_password_use_case, user::create_user_use_case},
-        util::password::verify_password,
+        util::auth::password::verify_password,
     };
     use chrono::{Duration, Utc};
+    use uuid::Uuid;
 
     // Helper function to create password reset token
     async fn create_reset_token(
         context: &Context,
-        user_id: i32,
+        user_id: Uuid,
         otp: &str,
     ) -> password_reset_token::PasswordResetToken {
         let expires_at = Utc::now() + Duration::minutes(15);
-        let reset_token = axum_toasty::model::password_reset_token::PasswordResetToken {
+        let reset_token = axum_toasty::model::auth::password_reset_token::PasswordResetToken {
             user_id,
             token: otp.to_string(),
             retry_count: 0,
             expires_at: expires_at.to_rfc3339(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             user: toasty::Deferred::default(),
         };
@@ -207,7 +207,7 @@ mod reset_password_use_case_tests {
         // Manually update token to be expired
         let mut active_token = token;
         active_token.expires_at = (Utc::now() - Duration::minutes(1)).to_rfc3339();
-        axum_toasty::repository::password_reset_repository::update(&context, active_token)
+        axum_toasty::repository::auth::password_reset_repository::update(&context, active_token)
             .await
             .unwrap();
 
@@ -257,8 +257,8 @@ mod reset_password_use_case_tests {
 
         // One wrong guess left
         let mut active_token = token;
-        active_token.retry_count = auth_service::RESET_OTP_MAX_ATTEMPTS - 1;
-        axum_toasty::repository::password_reset_repository::update(&context, active_token)
+        active_token.retry_count = axum_toasty::constant::RESET_OTP_MAX_ATTEMPTS - 1;
+        axum_toasty::repository::auth::password_reset_repository::update(&context, active_token)
             .await
             .unwrap();
 

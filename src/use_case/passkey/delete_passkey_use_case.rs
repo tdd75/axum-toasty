@@ -1,17 +1,18 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     core::{
         context::Context,
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
-    repository::passkey_repository,
-    service::auth_service,
+    repository::auth::passkey_repository,
+    service::auth::session_service,
 };
 
-pub async fn execute(context: &Context, passkey_id: i32) -> Result<ResponseDTO<()>, ErrorDTO> {
-    let user = auth_service::require_user(context)?;
+pub async fn execute(context: &Context, passkey_id: Uuid) -> Result<ResponseDTO<()>, ErrorDTO> {
+    let user = session_service::require_user(context)?;
     let passkey = passkey_repository::find_by_id(context, passkey_id)
         .await
         .map_err(ErrorDTO::map_internal_error)?

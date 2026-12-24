@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     constant::UploadKind,
@@ -10,7 +11,7 @@ use crate::{
     service::upload_service,
 };
 
-pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
+pub async fn execute(context: &Context, id: Uuid) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
     let upload = upload_service::find_attached(context, id, UploadKind::File).await?;
     let download_url = upload_service::storage(context)?
         .presign_download(

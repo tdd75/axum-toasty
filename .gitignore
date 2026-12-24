@@ -8,3 +8,4 @@ data/
 logs/
 .env.prod
 .env.dev
+bench-sessions.json

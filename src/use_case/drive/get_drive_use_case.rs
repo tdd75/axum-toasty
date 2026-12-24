@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     config::setting::Setting,
@@ -14,7 +15,7 @@ use crate::{
 /// The user's Google Drive connection.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
 ) -> Result<ResponseDTO<DriveStatusDTO>, ErrorDTO> {
     let available = drive_service::credentials(&Setting::new()).is_some();
     let account = drive_account_repository::find_by_user(context, user_id)

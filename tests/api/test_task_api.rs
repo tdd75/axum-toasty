@@ -206,7 +206,7 @@ mod task_api_tests {
         let other = format!("other-task-{}", Uuid::new_v4());
         let redis_url = Setting::new().redis_url;
         let mut cached = true;
-        for (task_id, user_id) in [(&own, user.id), (&other, user.id + 1000)] {
+        for (task_id, user_id) in [(&own, user.id), (&other, Uuid::now_v7())] {
             let message = BroadcastMessage {
                 event_type: "task_progress".to_string(),
                 data: json!({

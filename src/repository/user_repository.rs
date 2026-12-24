@@ -4,6 +4,7 @@ use crate::core::db::pagination::calculate_offset;
 use crate::model::user::User;
 use eyre::Result;
 use toasty::stmt::{List, Query};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum UserOrderByField {
@@ -17,7 +18,7 @@ pub enum UserOrderByField {
 
 #[derive(Default)]
 pub struct UserSearchParams<'a> {
-    pub ids: Option<&'a [i32]>,
+    pub ids: Option<&'a [Uuid]>,
     pub email: Option<&'a str>,
     pub first_name: Option<&'a str>,
     pub last_name: Option<&'a str>,
@@ -35,7 +36,7 @@ pub async fn search(
     let mut query = Query::<List<User>>::all();
     if let Some(ids) = params.ids {
         query = if ids.is_empty() {
-            query.filter(User::fields().id().eq(i32::MIN))
+            query.filter(User::fields().id().eq(Uuid::nil()))
         } else {
             query.filter(User::fields().id().in_list(ids.to_vec()))
         };
@@ -81,7 +82,7 @@ pub async fn count(context: &Context, role: Option<&str>) -> Result<usize> {
     Ok(query.count().exec(&mut txn).await? as usize)
 }
 
-pub async fn find_by_id(context: &Context, id: i32) -> Result<Option<User>> {
+pub async fn find_by_id(context: &Context, id: Uuid) -> Result<Option<User>> {
     let mut txn = context.txn();
     Ok(User::filter(User::fields().id().eq(id))
         .first()
@@ -239,7 +240,7 @@ pub async fn delete(context: &Context, user: User) -> Result<()> {
     Ok(())
 }
 
-pub async fn delete_by_id(context: &Context, id: i32) -> Result<()> {
+pub async fn delete_by_id(context: &Context, id: Uuid) -> Result<()> {
     let mut txn = context.txn();
     // Toasty way to delete by id or find and delete
     if let Some(user) = User::filter(User::fields().id().eq(id))

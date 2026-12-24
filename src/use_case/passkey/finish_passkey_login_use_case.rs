@@ -7,10 +7,9 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::passkey_dto::FinishPasskeyLoginDTO,
-    repository::{passkey_repository, user_repository},
-    service::{auth_service, passkey_service},
-    use_case::passkey::start_passkey_registration_use_case::user_handle,
-    util::webauthn::encode_credential_id,
+    repository::{auth::passkey_repository, user_repository},
+    service::{auth::passkey_service, auth::session_service},
+    util::auth::webauthn::encode_credential_id,
 };
 
 pub async fn execute(
@@ -29,7 +28,7 @@ pub async fn execute(
         passkey_repository::find_by_credential_id(context, &encode_credential_id(credential_id))
             .await
             .map_err(ErrorDTO::map_internal_error)?
-            .filter(|p| user_handle(p.user_id) == handle)
+            .filter(|p| p.user_handle == handle)
             .ok_or_else(|| passkey_service::invalid(context))?;
     let mut key: Passkey =
         serde_json::from_str(&stored.credential).map_err(ErrorDTO::map_internal_error)?;
@@ -43,14 +42,14 @@ pub async fn execute(
         .filter(|u| u.email_verified_at.is_some())
         .ok_or_else(|| passkey_service::invalid(context))?;
 
-    auth_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
+    session_service::ensure_active(&user, StatusCode::FORBIDDEN, &context.locale)?;
     key.update_credential(&result);
     let credential = serde_json::to_string(&key).map_err(ErrorDTO::map_internal_error)?;
     passkey_repository::record_use(context, stored, credential)
         .await
         .map_err(ErrorDTO::map_internal_error)?;
 
-    let cookies = auth_service::start_session(context, user.id, headers).await?;
+    let cookies = session_service::start_session(context, user.id, headers).await?;
     Ok(ResponseDTO::with_headers(
         StatusCode::NO_CONTENT,
         (),

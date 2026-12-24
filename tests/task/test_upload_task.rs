@@ -2,6 +2,7 @@ use axum_toasty::{
     model::upload::Upload, task::upload_task::clean_pending_uploads, util::storage::Storage,
 };
 use chrono::{Duration, Utc};
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -20,7 +21,7 @@ async fn test_clean_pending_uploads_removes_only_stale_pending() {
     ] {
         storage.operator().write(key, b"x".to_vec()).await.unwrap();
         Upload::create()
-            .user_id(1)
+            .user_id(Uuid::nil())
             .kind("avatar")
             .object_key(key)
             .content_type("image/png")

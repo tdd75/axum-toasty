@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -11,7 +12,7 @@ use crate::{
 };
 
 /// Turns on a public link for the folder and everything inside it, reusing the existing one.
-pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
+pub async fn execute(context: &Context, id: Uuid) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     let mut folder = folder_service::find_owned(context, id).await?;
     if folder.share_token.is_none() {
         let token = uuid::Uuid::new_v4().simple().to_string();

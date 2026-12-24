@@ -1,13 +1,14 @@
 use toasty::Model;
+use uuid::Uuid;
 
 #[derive(Debug, Model, Clone, Default)]
 pub struct Upload {
     #[key]
     #[auto]
-    pub id: i32,
+    pub id: Uuid,
 
     #[index]
-    pub user_id: i32,
+    pub user_id: Uuid,
 
     pub kind: String,
 
@@ -16,10 +17,12 @@ pub struct Upload {
 
     /// `None` for files at the top level.
     #[index]
-    pub folder_id: Option<i32>,
+    pub folder_id: Option<Uuid>,
 
     pub name: Option<String>,
     pub thumbnail_key: Option<String>,
+    /// Grid of small frames across a video, shown above the seek bar while seeking.
+    pub storyboard_key: Option<String>,
 
     #[unique]
     pub share_token: Option<String>,

@@ -5,6 +5,7 @@ use axum::{
     extract::{Path, Query},
     response::Redirect,
 };
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -60,12 +61,12 @@ pub async fn create_folder(
     path = "/api/v1/folder/{id}/",
     tags = ["Folder"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::OK, body = FolderDTO)),
 )]
 pub async fn get_folder(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     get_folder_use_case::execute(&context, id).await
 }
@@ -75,13 +76,13 @@ pub async fn get_folder(
     path = "/api/v1/folder/{id}/",
     tags = ["Folder"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = FolderUpdateDTO),
     responses((status = StatusCode::OK, body = FolderDTO)),
 )]
 pub async fn update_folder(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<FolderUpdateDTO>,
 ) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     update_folder_use_case::execute(&context, id, dto).await
@@ -92,12 +93,12 @@ pub async fn update_folder(
     path = "/api/v1/folder/{id}/",
     tags = ["Folder"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn delete_folder(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     delete_folder_use_case::execute(&context, id).await
 }
@@ -107,12 +108,12 @@ pub async fn delete_folder(
     path = "/api/v1/folder/{id}/share/",
     tags = ["Folder"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::OK, body = FolderDTO)),
 )]
 pub async fn share_folder(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<FolderDTO>, ErrorDTO> {
     share_folder_use_case::execute(&context, id).await
 }
@@ -122,12 +123,12 @@ pub async fn share_folder(
     path = "/api/v1/folder/{id}/share/",
     tags = ["Folder"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn unshare_folder(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     unshare_folder_use_case::execute(&context, id).await
 }
@@ -151,12 +152,12 @@ pub async fn get_shared_folder(
     get,
     path = "/api/v1/share/folder/{token}/file/{id}/",
     tags = ["Folder"],
-    params(("token" = String, Path), ("id" = i32, Path)),
+    params(("token" = String, Path), ("id" = Uuid, Path)),
     responses((status = StatusCode::TEMPORARY_REDIRECT)),
 )]
 pub async fn open_shared_folder_file(
     Extension(context): Extension<Context>,
-    Path((token, id)): Path<(String, i32)>,
+    Path((token, id)): Path<(String, Uuid)>,
 ) -> Result<Redirect, ErrorDTO> {
     open_shared_folder_file_use_case::execute(&context, &token, id)
         .await

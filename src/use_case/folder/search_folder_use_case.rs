@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use uuid::Uuid;
 
 use axum::http::StatusCode;
 
@@ -16,7 +17,7 @@ use crate::{
 
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: FolderSearchParamsDTO,
 ) -> Result<ResponseDTO<FolderListDTO>, ErrorDTO> {
     let folders = folder_repository::find_by_user(context, user_id)
@@ -39,7 +40,7 @@ pub async fn execute(
         })
         .cloned()
         .collect();
-    let ids: Vec<i32> = listed.iter().map(|folder| folder.id).collect();
+    let ids: Vec<Uuid> = listed.iter().map(|folder| folder.id).collect();
     let files = upload_repository::find_attached_in_folders(
         context,
         user_id,
@@ -48,7 +49,7 @@ pub async fn execute(
     )
     .await
     .map_err(ErrorDTO::map_internal_error)?;
-    let mut direct: HashMap<i32, u64> = HashMap::new();
+    let mut direct: HashMap<Uuid, u64> = HashMap::new();
     for file in &files {
         if let Some(folder_id) = file.folder_id {
             *direct.entry(folder_id).or_default() += file.size.max(0) as u64;

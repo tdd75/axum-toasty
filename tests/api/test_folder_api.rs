@@ -1,6 +1,7 @@
 use axum_toasty::core::context::Context;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::setup::{app::TestApp, fixture::login_normal_user};
 
@@ -22,7 +23,7 @@ async fn send(request: reqwest::RequestBuilder, token: &str) -> (StatusCode, Val
     (status, response.json().await.unwrap_or(Value::Null))
 }
 
-async fn create_folder(test_app: &TestApp, token: &str, name: &str, parent: Option<i64>) -> i64 {
+async fn create_folder(test_app: &TestApp, token: &str, name: &str, parent: Option<Uuid>) -> Uuid {
     let (status, folder) = send(
         Client::new()
             .post(url(test_app, "/folder/"))
@@ -31,11 +32,11 @@ async fn create_folder(test_app: &TestApp, token: &str, name: &str, parent: Opti
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
-    folder["id"].as_i64().unwrap()
+    folder["id"].as_str().unwrap().parse::<Uuid>().unwrap()
 }
 
 /// Uploads a small text file into a folder and returns its id and storage key.
-async fn upload(test_app: &TestApp, token: &str, folder: Option<i64>) -> (i64, String) {
+async fn upload(test_app: &TestApp, token: &str, folder: Option<Uuid>) -> (Uuid, String) {
     let storage = test_app.storage.clone().unwrap();
     let (_, presigned) = send(
         Client::new()
@@ -59,7 +60,7 @@ async fn upload(test_app: &TestApp, token: &str, folder: Option<i64>) -> (i64, S
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
-    (file["id"].as_i64().unwrap(), key)
+    (file["id"].as_str().unwrap().parse::<Uuid>().unwrap(), key)
 }
 
 #[tokio::test]
@@ -78,7 +79,7 @@ async fn test_folders_hold_renamed_and_moved_items() {
         &token,
     )
     .await;
-    assert_eq!(inside["items"][0]["id"], file);
+    assert_eq!(inside["items"][0]["id"], json!(file));
     // Folder size counts files in nested folders too.
     assert!(inside["items"][0]["size"].as_u64().unwrap() > 0);
     assert_eq!(top["items"][0]["size"], inside["items"][0]["size"]);
@@ -171,7 +172,7 @@ async fn test_deleting_a_folder_removes_everything_inside() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (_, rest) = send(client.get(url(&test_app, "/file/")), &token).await;
-    assert_eq!(rest["items"][0]["id"], kept);
+    assert_eq!(rest["items"][0]["id"], json!(kept));
 }
 
 #[tokio::test]
@@ -212,13 +213,13 @@ async fn test_shared_folder_lists_and_downloads_nested_files() {
         .await
         .unwrap();
     assert_eq!(nested["path"].as_array().unwrap().len(), 2);
-    assert_eq!(nested["files"][0]["id"], file);
+    assert_eq!(nested["files"][0]["id"], json!(file));
 
     let no_redirect = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .unwrap();
-    let download = |id: i64| {
+    let download = |id: Uuid| {
         no_redirect
             .get(url(&test_app, &format!("/share/folder/{share}/file/{id}/")))
             .send()

@@ -13,6 +13,7 @@ use crate::{
     service::{upload_service, user_service},
 };
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 pub async fn execute(
     context: &Context,
@@ -35,7 +36,7 @@ pub async fn execute(
     .map_err(ErrorDTO::map_internal_error)?;
 
     let mut user_dtos = user_service::models_to_dtos(context, &users).await?;
-    let ids: Vec<i32> = users.iter().map(|user| user.id).collect();
+    let ids: Vec<Uuid> = users.iter().map(|user| user.id).collect();
     let usage = upload_repository::usage_by_users(context, &ids, UploadKind::File.as_ref())
         .await
         .map_err(ErrorDTO::map_internal_error)?;

@@ -1,10 +1,11 @@
 use eyre::Result;
 use toasty::stmt::{List, Query};
+use uuid::Uuid;
 
 use crate::core::context::Context;
 use crate::model::drive_account::DriveAccount;
 
-pub async fn find_by_user(context: &Context, user_id: i32) -> Result<Option<DriveAccount>> {
+pub async fn find_by_user(context: &Context, user_id: Uuid) -> Result<Option<DriveAccount>> {
     let mut txn = context.txn();
     Ok(
         DriveAccount::filter(DriveAccount::fields().user_id().eq(user_id))
@@ -41,7 +42,7 @@ pub async fn update_credentials(
     Ok(account)
 }
 
-pub async fn delete_by_user_id(context: &Context, user_id: i32) -> Result<()> {
+pub async fn delete_by_user_id(context: &Context, user_id: Uuid) -> Result<()> {
     let mut txn = context.txn();
     Query::<List<DriveAccount>>::all()
         .filter(DriveAccount::fields().user_id().eq(user_id))

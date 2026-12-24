@@ -25,6 +25,7 @@ auth:
   password_incorrect: "Password is incorrect"
   user_not_found: "User not found"
   user_not_authenticated: "User is not authenticated"
+  session_ended: "This device was signed out. Sign in again."
   refresh_token_invalid: "Refresh token is invalid or expired"
   refresh_token_required: "Refresh token is required"
   access_token_not_found: "Access token not found"
@@ -39,6 +40,7 @@ user:
   invalid_id_format: "Invalid user ID format"
   convert_model_failed: "Failed to convert user model to DTO"
   cannot_delete_self: "You cannot delete your own account"
+  delete_confirmation_incorrect: "That does not match. Check it and try again."
   cannot_change_own_role: "You cannot change your own role"
   cannot_disable_self: "You cannot lock your own account"
   validation:
@@ -52,18 +54,18 @@ email:
   greeting: "Hi %{name},"
   greeting_anon: "Hi,"
   welcome:
-    subject: "Welcome to Antaru"
+    subject: "Welcome to Starter"
     body: "Your account is ready. You can upload files and open them from any device."
-    button: "Open Antaru"
-    footer: "You got this because someone signed up for Antaru with %{email}. If it wasn't you, just ignore it."
+    button: "Open Starter"
+    footer: "You got this because someone signed up for Starter with %{email}. If it wasn't you, just ignore it."
   verify:
     subject: "Confirm your email"
     body: "Enter this code on the sign-up page, or press the button below, to confirm your email and finish setting up your account."
     button: "Confirm email"
     note: "The code and link work for %{hours} hours. If the button doesn't open, paste this into your browser: %{link}"
-    footer: "If you didn't sign up for Antaru, you can ignore this email."
+    footer: "If you didn't sign up for Starter, you can ignore this email."
   reset:
-    subject: "Your Antaru reset code"
+    subject: "Your Starter reset code"
     body: "Enter this code to set a new password. It expires in %{minutes} minutes."
     footer: "If you didn't ask to reset your password, ignore this email. Your password won't change."
   prepare_failed: "Failed to prepare email"
@@ -87,16 +89,6 @@ upload:
 
 file:
   not_found: "File not found"
-  cover:
-    source_required: "Pick one picture for the cover"
-    not_image: "This file isn't a picture that can be used as a cover"
-    find:
-      empty: "Pick at least one song"
-      started: "Looking for covers…"
-      progress: "Looking for covers… %{done} of %{total}"
-      done: "Done: %{updated} covers added, %{not_found} not found, %{failed} failed"
-      failed: "Couldn't look for covers. Please try again."
-      cancelled: "Cancelled after adding %{updated} covers"
   name_invalid: "Names can't be empty, longer than 255 characters or contain / or \\"
   export:
     empty: "Select at least one file"
@@ -121,15 +113,6 @@ drive:
     folder_missing: "The source or destination folder no longer exists"
     failed: "The transfer failed. Please try again."
     cancelled: "Cancelled after copying %{copied} files"
-playlist:
-  liked: "Liked songs"
-  not_found: "Playlist not found"
-  name_invalid: "Playlist names must be 1 to %{max} characters"
-  liked_locked: "The liked songs playlist can't be renamed or deleted"
-  too_many: "Add at most %{max} tracks at a time"
-player:
-  queue_too_long: "The queue can hold at most %{max} tracks"
-  invalid_state: "Invalid player state"
 config:
   not_found: "Unknown config key"
   exists: "This config is already set; update it instead"
@@ -149,9 +132,15 @@ task:
   queue_unavailable: "Background tasks are not available"
   interrupted: "Stopped because the server restarted. Start it again to finish."
   not_running: "This task isn't running"
+session:
+  not_found: "This device is no longer signed in"
 passkey:
   invalid: "This passkey could not be verified. Try again or sign in another way."
   expired: "The passkey request expired. Try again."
   already_registered: "This passkey is already registered"
   not_found: "Passkey not found"
   default_name: "Passkey"
+
+feedback:
+  not_found: "Feedback not found"
+  invalid: "Please enter a valid title and message"

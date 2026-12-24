@@ -5,21 +5,23 @@ use crate::core::dto::util::deserialize_with_fields;
 use crate::core::layer::auth_layer::authorize_role;
 use crate::dto::auth_dto::{ProfileDTO, UpdateProfileDTO};
 use crate::dto::user_dto::{
-    UserCreateDTO, UserDTO, UserEmailVerificationDTO, UserListDTO, UserPasswordDTO, UserQuotaDTO,
-    UserRoleDTO, UserSearchParamsDTO, UserStatusDTO, UserUpdateDTO,
+    DeleteAccountDTO, UserCreateDTO, UserDTO, UserEmailVerificationDTO, UserListDTO,
+    UserPasswordDTO, UserQuotaDTO, UserRoleDTO, UserSearchParamsDTO, UserStatusDTO, UserUpdateDTO,
 };
 use crate::model::user::User;
 use crate::use_case::user::{
-    create_user_use_case, delete_user_use_case, get_profile_use_case, get_user_use_case,
-    revoke_user_sessions_use_case, search_user_use_case, set_user_email_verification_use_case,
-    set_user_password_use_case, set_user_quota_use_case, set_user_role_use_case,
-    set_user_status_use_case, update_profile_use_case, update_user_use_case,
+    create_user_use_case, delete_account_use_case, delete_user_use_case, get_profile_use_case,
+    get_user_use_case, revoke_user_sessions_use_case, search_user_use_case,
+    set_user_email_verification_use_case, set_user_password_use_case, set_user_quota_use_case,
+    set_user_role_use_case, set_user_status_use_case, update_profile_use_case,
+    update_user_use_case,
 };
 use axum::extract::{Path, Query};
 #[allow(unused_imports)]
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use serde_json::Value;
+use uuid::Uuid;
 
 #[utoipa::path(
     get,
@@ -62,13 +64,13 @@ pub async fn create_user(
     path = "/api/v1/user/{id}/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn get_user(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
 
@@ -80,14 +82,14 @@ pub async fn get_user(
     path = "/api/v1/user/{id}/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserUpdateDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn update_user(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(body): Json<Value>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -101,13 +103,13 @@ pub async fn update_user(
     path = "/api/v1/user/{id}/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn delete_user(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
 
@@ -120,14 +122,14 @@ pub async fn delete_user(
     path = "/api/v1/user/{id}/password/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserPasswordDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn set_user_password(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<UserPasswordDTO>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -141,14 +143,14 @@ pub async fn set_user_password(
     path = "/api/v1/user/{id}/status/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserStatusDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn set_user_status(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<UserStatusDTO>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -162,14 +164,14 @@ pub async fn set_user_status(
     path = "/api/v1/user/{id}/email-verification/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserEmailVerificationDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn set_user_email_verification(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<UserEmailVerificationDTO>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -183,14 +185,14 @@ pub async fn set_user_email_verification(
     path = "/api/v1/user/{id}/role/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserRoleDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn set_user_role(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<UserRoleDTO>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -204,14 +206,14 @@ pub async fn set_user_role(
     path = "/api/v1/user/{id}/quota/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = UserQuotaDTO),
     responses((status = StatusCode::OK, body = UserDTO)),
 )]
 pub async fn set_user_quota(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<UserQuotaDTO>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
@@ -225,13 +227,13 @@ pub async fn set_user_quota(
     path = "/api/v1/user/{id}/sessions/",
     tags = ["User"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn revoke_user_sessions(
     Extension(current_user): Extension<User>,
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     authorize_role(&context, &current_user, "admin")?;
 
@@ -249,6 +251,21 @@ pub async fn get_profile(
     Extension(context): Extension<Context>,
 ) -> Result<ResponseDTO<ProfileDTO>, ErrorDTO> {
     get_profile_use_case::execute(&context).await
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/v1/user/profile/",
+    tags = ["User"],
+    security(("bearer_auth" = [])),
+    request_body(content = DeleteAccountDTO),
+    responses((status = StatusCode::NO_CONTENT)),
+)]
+pub async fn delete_account(
+    Extension(context): Extension<Context>,
+    Json(dto): Json<DeleteAccountDTO>,
+) -> Result<ResponseDTO<()>, ErrorDTO> {
+    delete_account_use_case::execute(&context, dto).await
 }
 
 #[utoipa::path(

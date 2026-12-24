@@ -7,12 +7,13 @@ mod forgot_password_use_case_tests {
         core::r#async::messaging::MessageProducer,
         core::context::Context,
         dto::{auth_dto::ForgotPasswordDTO, user_dto::UserCreateDTO},
-        model::password_reset_token,
-        repository::password_reset_repository,
+        model::auth::password_reset_token,
+        repository::auth::password_reset_repository,
         use_case::auth::forgot_password_use_case,
     };
     use chrono::{Duration, Utc};
     use std::sync::Arc;
+    use uuid::Uuid;
 
     struct MockProducer;
 
@@ -43,16 +44,16 @@ mod forgot_password_use_case_tests {
     // Helper function to create password reset token
     async fn create_reset_token(
         context: &Context,
-        user_id: i32,
+        user_id: Uuid,
         otp: &str,
     ) -> password_reset_token::PasswordResetToken {
         let expires_at = Utc::now() + Duration::minutes(15);
-        let reset_token = axum_toasty::model::password_reset_token::PasswordResetToken {
+        let reset_token = axum_toasty::model::auth::password_reset_token::PasswordResetToken {
             user_id,
             token: otp.to_string(),
             retry_count: 0,
             expires_at: expires_at.to_rfc3339(),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             user: toasty::Deferred::default(),
         };
@@ -178,12 +179,12 @@ mod forgot_password_use_case_tests {
 
         // Create an old token manually
         let old_otp = "111111";
-        let old_token = axum_toasty::model::password_reset_token::PasswordResetToken {
+        let old_token = axum_toasty::model::auth::password_reset_token::PasswordResetToken {
             user_id: created_user.id,
             token: old_otp.to_string(),
             retry_count: 0,
             expires_at: ((Utc::now() + Duration::minutes(15)).to_rfc3339()),
-            id: 0,
+            id: Uuid::nil(),
             created_at: None,
             user: toasty::Deferred::default(),
         };

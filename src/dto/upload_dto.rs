@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use uuid::Uuid;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -15,7 +16,7 @@ pub struct PresignUploadDTO {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct PresignedUploadDTO {
-    pub upload_id: i32,
+    pub upload_id: Uuid,
     pub method: String,
     pub upload_url: String,
     pub headers: HashMap<String, String>,

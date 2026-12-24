@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -9,7 +10,7 @@ use crate::{
     service::folder_service,
 };
 
-pub async fn execute(context: &Context, id: i32) -> Result<ResponseDTO<()>, ErrorDTO> {
+pub async fn execute(context: &Context, id: Uuid) -> Result<ResponseDTO<()>, ErrorDTO> {
     let folder = folder_service::find_owned(context, id).await?;
     folder_repository::update_share_token(context, folder, None)
         .await

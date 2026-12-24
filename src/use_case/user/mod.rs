@@ -1,4 +1,5 @@
 pub mod create_user_use_case;
+pub mod delete_account_use_case;
 pub mod delete_user_use_case;
 pub mod get_profile_use_case;
 pub mod get_user_use_case;

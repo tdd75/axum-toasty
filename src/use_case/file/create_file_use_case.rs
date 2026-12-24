@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use uuid::Uuid;
 
 use axum::http::StatusCode;
 
@@ -14,7 +15,7 @@ use crate::{
     model::upload::Upload,
     repository::upload_repository,
     service::{folder_service, upload_service},
-    util::thumbnail,
+    util::media::{storyboard, thumbnail},
 };
 
 pub async fn execute(
@@ -33,7 +34,9 @@ pub async fn execute(
         Some(policy) => resolve_conflict(context, upload, policy).await?,
         None => upload,
     };
-    if thumbnail::supports(&upload.content_type, upload.name.as_deref()) {
+    if thumbnail::supports(&upload.content_type, upload.name.as_deref())
+        || storyboard::supports(&upload.content_type)
+    {
         queue_thumbnail(context, upload.id).await;
     }
 
@@ -87,7 +90,7 @@ async fn resolve_conflict(
 }
 
 // Thumbnails are optional, so a missing queue only skips them.
-async fn queue_thumbnail(context: &Context, upload_id: i32) {
+async fn queue_thumbnail(context: &Context, upload_id: Uuid) {
     let Some(producer) = context.producer.as_ref() else {
         return;
     };

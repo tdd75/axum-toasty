@@ -17,7 +17,7 @@ use crate::{
         DriveTransferTaskDTO,
     },
     model::user::User,
-    service::{auth_service, drive_service},
+    service::{auth::cookie_service, drive_service},
     use_case::drive::{
         connect_drive_use_case, delete_drive_use_case, get_drive_use_case,
         search_drive_item_use_case, start_drive_connect_use_case, transfer_drive_use_case,
@@ -110,7 +110,7 @@ pub async fn drive_callback(
         &context,
         query.code.as_deref().unwrap_or_default(),
         query.state.as_deref().unwrap_or_default(),
-        auth_service::read_cookie(&headers, drive_service::STATE_COOKIE),
+        cookie_service::read_cookie(&headers, drive_service::STATE_COOKIE),
     )
     .await;
     let target = match &result {

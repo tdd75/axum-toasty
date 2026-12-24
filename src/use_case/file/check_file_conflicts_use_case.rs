@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use uuid::Uuid;
 
 use axum::http::StatusCode;
 
@@ -17,7 +18,7 @@ use crate::{
 /// Returns which of the given names already exist in a folder.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     dto: FileConflictCheckDTO,
 ) -> Result<ResponseDTO<FileConflictDTO>, ErrorDTO> {
     folder_service::ensure_target(context, dto.folder_id).await?;

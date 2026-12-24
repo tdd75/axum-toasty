@@ -115,7 +115,7 @@ function getProfileFlow() {
 
     check(res, {
         'user/profile/ returns 200': (r) => r.status === 200,
-        'user/profile/ returns user id': () => body && Number(body.id) > 0,
+        'user/profile/ returns user id': () => body && typeof body.id === 'string' && body.id.length === 36,
     });
 
     if (body && body.id) {
@@ -251,7 +251,7 @@ function getUserDetailFlow() {
 
     check(res, {
         'user detail returns 200': (r) => r.status === 200,
-        'user detail returns expected id': () => body && Number(body.id) === Number(userId),
+        'user detail returns expected id': () => body && body.id === userId,
     });
 
     if (body && body.id) {
@@ -289,7 +289,7 @@ function createUserFlow() {
 
     check(res, {
         'user create returns 201': (r) => r.status === 201,
-        'user create returns new id': () => body && Number(body.id) > 0,
+        'user create returns new id': () => body && typeof body.id === 'string' && body.id.length === 36,
     });
 
     if (body && body.id) {
@@ -333,7 +333,7 @@ function updateUserFlow() {
 
     check(res, {
         'user update returns 200': (r) => r.status === 200,
-        'user update echoes target id': () => body && Number(body.id) === Number(targetId),
+        'user update echoes target id': () => body && body.id === targetId,
     });
 }
 
@@ -395,39 +395,25 @@ function registerVuUser() {
         phone: `07${String(__VU).padStart(4, '0')}${String(identityCounter % 10000).padStart(4, '0')}`,
     };
 
-    const res = http.post(
-        `${BASE_URL}/api/v1/auth/register/`,
+    // Public registration requires an emailed OTP. Provision the load-test
+    // account through the admin API, then exercise the real login flow.
+    const admin = ensureAdminSession();
+    const created = http.post(
+        `${BASE_URL}/api/v1/user/`,
         JSON.stringify(payload),
-        requestParams(null, 'auth_register', 'auth'),
+        requestParams(admin, 'bootstrap_user', 'write'),
     );
-
-    if (res.status === 409) {
-        return loginWithCredentials(email, PASSWORD, 'vu-user');
+    const user = safeJson(created);
+    if (created.status !== 201 || !user || !user.id) {
+        fail(`Could not create ${email}: ${created.status}`);
     }
-
-    const body = safeJson(res);
-
-    const passed = check(res, {
-        'register returns 200': (r) => r.status === 200,
-        'register returns access token': () => body && !!body.access,
-        'register returns refresh token': () => body && !!body.refresh,
-    });
-
-    if (!passed || !body || !body.access || !body.refresh) {
-        fail(`Bootstrap register failed for ${email} with status ${res.status}`);
-    }
-
-    const session = {
-        kind: 'user',
-        email: email,
-        password: PASSWORD,
-        accessToken: body.access,
-        refreshToken: body.refresh,
-        userId: null,
-    };
-
-    hydrateSessionProfile(session);
-    return session;
+    const verified = http.put(
+        `${BASE_URL}/api/v1/user/${user.id}/email-verification/`,
+        JSON.stringify({ verified: true }),
+        requestParams(admin, 'bootstrap_verify', 'write'),
+    );
+    if (verified.status !== 200) fail(`Could not verify ${email}: ${verified.status}`);
+    return loginWithCredentials(email, PASSWORD, 'vu-user');
 }
 
 function loginWithCredentials(email, password, kind) {
@@ -470,7 +456,7 @@ function hydrateSessionProfile(session) {
 
     const passed = check(res, {
         'bootstrap me returns 200': (r) => r.status === 200,
-        'bootstrap me returns id': () => body && Number(body.id) > 0,
+        'bootstrap me returns id': () => body && typeof body.id === 'string' && body.id.length === 36,
     });
 
     if (!passed || !body || !body.id) {

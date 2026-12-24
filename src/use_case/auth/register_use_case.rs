@@ -7,8 +7,8 @@ use crate::{
     dto::auth_dto::RegisterDTO,
     model::user::User,
     repository::user_repository,
-    service::{auth_service, user_service},
-    util::password::hash_password_string,
+    service::{auth::verification_service, user_service},
+    util::auth::password::hash_password_string,
 };
 use axum::http::{HeaderMap, StatusCode};
 use rust_i18n::t;
@@ -18,7 +18,7 @@ pub async fn execute(
     dto: RegisterDTO,
     headers: HeaderMap,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
-    auth_service::check_turnstile(context, &headers, "register").await?;
+    verification_service::check_turnstile(context, &headers, "register").await?;
     // Validate email format
     user_service::validate_email_format(&dto.email, &context.locale)?;
 

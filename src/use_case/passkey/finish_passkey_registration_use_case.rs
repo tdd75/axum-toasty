@@ -8,10 +8,10 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::passkey_dto::{FinishPasskeyRegistrationDTO, PasskeyDTO},
-    model::passkey::Passkey,
-    repository::passkey_repository,
-    service::{auth_service, passkey_service},
-    util::webauthn::encode_credential_id,
+    model::auth::passkey::Passkey,
+    repository::auth::passkey_repository,
+    service::{auth::passkey_service, auth::session_service},
+    util::auth::webauthn::encode_credential_id,
 };
 
 const NAME_MAX_CHARS: usize = 64;
@@ -20,7 +20,7 @@ pub async fn execute(
     context: &Context,
     dto: FinishPasskeyRegistrationDTO,
 ) -> Result<ResponseDTO<PasskeyDTO>, ErrorDTO> {
-    let user = auth_service::require_user(context)?;
+    let user = session_service::require_user(context)?;
     let (owner, state): (_, PasskeyRegistration) =
         passkey_service::take_challenge(context, &dto.token).await?;
     if owner != Some(user.id) {
@@ -53,6 +53,7 @@ pub async fn execute(
         context,
         Passkey {
             user_id: user.id,
+            user_handle: passkey_service::user_handle(context, user.id).await?,
             credential_id,
             name,
             credential: serde_json::to_string(&key).map_err(ErrorDTO::map_internal_error)?,

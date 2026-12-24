@@ -1,10 +1,11 @@
 use axum_toasty::{
     core::context::Context,
-    model::upload::Upload,
-    repository::{upload_repository, user_repository},
+    model::{folder::Folder, upload::Upload},
+    repository::{folder_repository, upload_repository, user_repository},
 };
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::setup::{app::TestApp, fixture::login_normal_user};
 
@@ -55,7 +56,10 @@ async fn test_file_upload_list_download_delete() {
     assert_eq!(response.status(), StatusCode::CREATED);
     let file: Value = response.json().await.unwrap();
     assert_eq!(file["name"], "báo cáo.txt");
-    let file_url = url(&test_app, &format!("/file/{}/", file["id"]));
+    let file_url = url(
+        &test_app,
+        &format!("/file/{}/", file["id"].as_str().unwrap()),
+    );
 
     let list: Value = client
         .get(url(&test_app, "/file/"))
@@ -110,7 +114,7 @@ async fn test_file_export_requires_task_queue() {
     let response = Client::new()
         .post(url(&test_app, "/file/export/"))
         .bearer_auth(&token)
-        .json(&json!({"ids": [1]}))
+        .json(&json!({"ids": [Uuid::now_v7()]}))
         .send()
         .await
         .unwrap();
@@ -146,7 +150,7 @@ async fn test_file_export_rejects_when_queue_is_full() {
     let response = Client::new()
         .post(url(&test_app, "/file/export/"))
         .bearer_auth(&token)
-        .json(&json!({"ids": [1]}))
+        .json(&json!({"ids": [Uuid::now_v7()]}))
         .send()
         .await
         .unwrap();
@@ -288,7 +292,7 @@ async fn test_presign_rejects_uploads_over_quota() {
     assert_eq!(list["quota_bytes"], 2u64 * 1024 * 1024 * 1024);
 }
 
-async fn insert_files(test_app: &TestApp, files: &[(&str, i64)]) -> Vec<i32> {
+async fn insert_files(test_app: &TestApp, files: &[(&str, i64)]) -> Vec<Uuid> {
     let context = Context::builder(test_app.begin_transaction().await).build();
     let user = user_repository::find_by_email(&context, "user@example.com")
         .await
@@ -434,6 +438,33 @@ async fn test_file_search_by_media() {
 }
 
 #[tokio::test]
+async fn test_file_lists_video_storyboard() {
+    let (test_app, token) = setup().await;
+    let ids = insert_files(&test_app, &[("clip.mp4", 1)]).await;
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let upload = upload_repository::find_by_id(&context, ids[0])
+        .await
+        .unwrap()
+        .unwrap();
+    upload_repository::update_storyboard(&context, upload, "storyboard/file/clip.mp4.jpg")
+        .await
+        .unwrap();
+    context.commit().await.unwrap();
+
+    let list: Value = Client::new()
+        .get(url(&test_app, "/file/?media=video"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let storyboard_url = list["items"][0]["storyboard_url"].as_str().unwrap();
+    assert!(storyboard_url.ends_with("storyboard/file/clip.mp4.jpg"));
+}
+
+#[tokio::test]
 async fn test_file_search_images_and_documents() {
     let (test_app, token) = setup().await;
     insert_files(
@@ -455,76 +486,6 @@ async fn test_file_search_images_and_documents() {
     let mut documents = names(&client, &test_app, &token, "?media=document").await;
     documents.sort();
     assert_eq!(documents, ["note.txt", "report.pdf"]);
-}
-
-fn png() -> Vec<u8> {
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image::RgbImage::new(4, 4)
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .unwrap();
-    bytes.into_inner()
-}
-
-#[tokio::test]
-async fn test_file_cover_from_library_and_device() {
-    let (test_app, token) = setup().await;
-    let client = Client::new();
-    let storage = test_app.storage.clone().unwrap();
-    let ids = insert_files(&test_app, &[("song.mp3", 1), ("photo.png", 1)]).await;
-    storage
-        .write("file/photo.png", png(), "image/png")
-        .await
-        .unwrap();
-    let cover_url = url(&test_app, &format!("/file/{}/cover/", ids[0]));
-
-    let response = client
-        .put(&cover_url)
-        .bearer_auth(&token)
-        .json(&json!({"file_id": ids[1]}))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let song: Value = response.json().await.unwrap();
-    let first_cover = song["thumbnail_url"].as_str().unwrap().to_string();
-
-    let presigned: Value = client
-        .post(url(&test_app, "/upload/presign/"))
-        .bearer_auth(&token)
-        .json(&json!({"kind": "cover", "content_type": "image/png", "size": png().len(), "file_name": "cover.png"}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    let key = storage
-        .key_of(presigned["upload_url"].as_str().unwrap())
-        .unwrap();
-    storage.write(&key, png(), "image/png").await.unwrap();
-
-    let song: Value = client
-        .put(&cover_url)
-        .bearer_auth(&token)
-        .json(&json!({"upload_id": presigned["upload_id"]}))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    assert_ne!(song["thumbnail_url"].as_str().unwrap(), first_cover);
-    // The uploaded picture only feeds the cover and is not kept.
-    assert!(storage.stat(&key).await.unwrap().is_none());
-
-    let response = client
-        .put(&cover_url)
-        .bearer_auth(&token)
-        .json(&json!({"file_id": ids[0]}))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -664,7 +625,10 @@ async fn test_file_name_conflicts() {
     let names = names(&client, &test_app, &token, "?order_by=name").await;
     assert_eq!(names, vec!["a (1).txt", "a.txt"]);
     let old = client
-        .get(url(&test_app, &format!("/file/{}/", first["id"])))
+        .get(url(
+            &test_app,
+            &format!("/file/{}/", first["id"].as_str().unwrap()),
+        ))
         .bearer_auth(&token)
         .send()
         .await
@@ -672,29 +636,142 @@ async fn test_file_name_conflicts() {
     assert_eq!(old.status(), StatusCode::NOT_FOUND);
 }
 
+async fn insert_tree(test_app: &TestApp) {
+    let context = Context::builder(test_app.begin_transaction().await).build();
+    let user = user_repository::find_by_email(&context, "user@example.com")
+        .await
+        .unwrap()
+        .unwrap();
+    let folder = async |name: &str, parent_id: Option<Uuid>| {
+        let folder = Folder {
+            user_id: user.id,
+            parent_id,
+            name: name.to_string(),
+            ..Default::default()
+        };
+        folder_repository::create(&context, folder)
+            .await
+            .unwrap()
+            .id
+    };
+    let a = folder("A", None).await;
+    let x = folder("x", Some(a)).await;
+    let ab = folder("AB", None).await;
+    let b = folder("B", None).await;
+    let files = [
+        (None, "top.txt"),
+        (Some(b), "b.txt"),
+        (Some(a), "a10.txt"),
+        (Some(ab), "ab.txt"),
+        (Some(x), "x.pdf"),
+        (Some(a), "a2.txt"),
+    ];
+    for (folder_id, name) in files {
+        let upload = Upload {
+            user_id: user.id,
+            kind: "file".to_string(),
+            object_key: format!("file/{name}"),
+            folder_id,
+            name: Some(name.to_string()),
+            content_type: "text/plain".to_string(),
+            size: 1,
+            status: "attached".to_string(),
+            ..Default::default()
+        };
+        upload_repository::create(&context, upload).await.unwrap();
+    }
+    context.commit().await.unwrap();
+}
+
 #[tokio::test]
-async fn test_find_file_cover_needs_songs_and_a_task_queue() {
+async fn test_file_search_group_by_folder_walks_the_tree() {
     let (test_app, token) = setup().await;
+    insert_tree(&test_app).await;
     let client = Client::new();
 
-    let empty = client
-        .post(url(&test_app, "/file/cover/find/"))
-        .bearer_auth(&token)
-        .json(&json!({"scope": "selected"}))
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(empty.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        names(
+            &client,
+            &test_app,
+            &token,
+            "?media=document&group_by=folder&page_size=50"
+        )
+        .await,
+        ["top.txt", "a2.txt", "a10.txt", "x.pdf", "ab.txt", "b.txt"]
+    );
+    // Pages are cut from the grouped order.
+    assert_eq!(
+        names(
+            &client,
+            &test_app,
+            &token,
+            "?media=document&group_by=folder&page=2&page_size=2"
+        )
+        .await,
+        ["a10.txt", "x.pdf"]
+    );
+}
 
-    let missing = client
-        .post(url(&test_app, "/file/cover/find/"))
-        .bearer_auth(&token)
-        .json(&json!({"scope": "missing"}))
-        .send()
-        .await
-        .unwrap();
+#[tokio::test]
+async fn test_file_search_group_by_folder_matches_the_path() {
+    let (test_app, token) = setup().await;
+    insert_tree(&test_app).await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?group_by=folder&name=a/x").await,
+        ["x.pdf"]
+    );
+    assert_eq!(
+        names(
+            &client,
+            &test_app,
+            &token,
+            "?group_by=folder&name=A%20/%20x%20/%20x.p"
+        )
+        .await,
+        ["x.pdf"]
+    );
+    assert_eq!(
+        names(&client, &test_app, &token, "?group_by=folder&name=ab").await,
+        ["ab.txt"]
+    );
+    // Without folder groups only the file name counts.
     assert!(
-        missing.status() == StatusCode::ACCEPTED
-            || missing.status() == StatusCode::SERVICE_UNAVAILABLE
+        names(&client, &test_app, &token, "?name=a/x")
+            .await
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn test_file_search_group_by_type_size_and_date() {
+    let (test_app, token) = setup().await;
+    insert_files(
+        &test_app,
+        &[
+            ("z.pdf", 2 << 20),
+            ("readme", 10),
+            ("a.txt", 10),
+            ("b.PDF", 20 << 10),
+            ("c10.txt", 10),
+            ("c9.txt", 10),
+        ],
+    )
+    .await;
+    let client = Client::new();
+
+    assert_eq!(
+        names(&client, &test_app, &token, "?group_by=type").await,
+        ["b.PDF", "z.pdf", "a.txt", "c9.txt", "c10.txt", "readme"]
+    );
+    assert_eq!(
+        names(&client, &test_app, &token, "?group_by=size").await,
+        ["z.pdf", "b.PDF", "a.txt", "c9.txt", "c10.txt", "readme"]
+    );
+    // Everything was added today, so one group sorted by name, whatever the offset.
+    assert_eq!(
+        names(&client, &test_app, &token, "?group_by=date&utc_offset=420").await,
+        ["a.txt", "b.PDF", "c9.txt", "c10.txt", "readme", "z.pdf"]
     );
 }

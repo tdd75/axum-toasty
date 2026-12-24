@@ -5,6 +5,7 @@ use axum_toasty::{
     repository::upload_repository,
     util::storage::Storage,
 };
+use uuid::Uuid;
 
 use crate::setup::app::TestApp;
 
@@ -35,7 +36,7 @@ async fn generate_thumbnails_fills_in_missing_ones() {
         upload_repository::create(
             &context,
             Upload {
-                user_id: 1,
+                user_id: Uuid::from_u128(1),
                 kind: UploadKind::File.as_ref().to_string(),
                 object_key: key.to_string(),
                 name: Some(name.to_string()),

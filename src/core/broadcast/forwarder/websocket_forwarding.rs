@@ -1,9 +1,10 @@
 use crate::core::broadcast::websocket::{BroadcastMessage, broadcast_to_task, broadcast_to_user};
 use tracing::{debug, error};
+use uuid::Uuid;
 
 enum WebSocketTarget {
     Task(String),
-    User(i32),
+    User(Uuid),
 }
 
 pub async fn forward_message_to_websocket(payload: &str) {
@@ -49,7 +50,8 @@ fn websocket_target(message: &BroadcastMessage) -> Option<WebSocketTarget> {
             message
                 .data
                 .get("user_id")
-                .and_then(|value| value.as_i64())
-                .map(|user_id| WebSocketTarget::User(user_id as i32))
+                .and_then(|value| value.as_str())
+                .and_then(|user_id| Uuid::parse_str(user_id).ok())
+                .map(WebSocketTarget::User)
         })
 }

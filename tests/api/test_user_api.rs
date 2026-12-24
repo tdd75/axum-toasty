@@ -2,6 +2,7 @@ mod create_user_tests {
     use axum_toasty::core::context::Context;
     use reqwest::Client;
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::{app::TestApp, fixture::login_admin_user};
 
@@ -50,7 +51,15 @@ mod create_user_tests {
         }
         let result = &response.json::<Value>().await.unwrap();
 
-        assert!(result.get("id").unwrap().as_i64().unwrap() > 0);
+        assert!(
+            result
+                .get("id")
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .parse::<Uuid>()
+                .is_ok()
+        );
         assert_eq!(
             result.get("email").unwrap().as_str().unwrap(),
             payload.get("email").unwrap().as_str().unwrap(),
@@ -72,6 +81,7 @@ mod get_user_tests {
     use axum_toasty::use_case::user::create_user_use_case;
     use reqwest::{Client, StatusCode};
     use serde_json::Value;
+    use uuid::Uuid;
 
     use crate::{setup::app::TestApp, setup::fixture::login_admin_user};
     use axum_toasty::dto::user_dto::UserCreateDTO;
@@ -121,7 +131,10 @@ mod get_user_tests {
         // Assert
         assert_eq!(response.status(), StatusCode::OK);
         let result = &response.json::<Value>().await.unwrap();
-        assert_eq!(result.get("id").unwrap().as_i64().unwrap(), user.id as i64);
+        assert_eq!(
+            result.get("id").unwrap().as_str().unwrap(),
+            user.id.to_string()
+        );
         assert_eq!(result.get("email").unwrap().as_str().unwrap(), user.email);
     }
 
@@ -130,7 +143,7 @@ mod get_user_tests {
         // Arrange
         let test_app = TestApp::spawn_app().await;
         let client = Client::new();
-        let non_existent_id = 9999;
+        let non_existent_id = Uuid::from_u128(9999);
 
         let access_token = async {
             let mut context = Context::builder(test_app.begin_transaction().await).build();
@@ -160,6 +173,7 @@ mod get_user_tests {
 
 mod delete_user_tests {
     use reqwest::{Client, StatusCode};
+    use uuid::Uuid;
 
     use crate::setup::{app::TestApp, fixture::login_admin_user};
     use axum_toasty::{
@@ -189,7 +203,7 @@ mod delete_user_tests {
                 .unwrap()
                 .data;
             let _: () = context.commit().await?;
-            Ok::<(std::string::String, i32), eyre::Report>((access_token, user_to_delete.id))
+            Ok::<(std::string::String, Uuid), eyre::Report>((access_token, user_to_delete.id))
         }
         .await
         .unwrap();
@@ -222,6 +236,7 @@ mod delete_user_tests {
 mod update_user_tests {
     use reqwest::{Client, StatusCode};
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::{app::TestApp, fixture::login_admin_user};
     use axum_toasty::{
@@ -250,7 +265,7 @@ mod update_user_tests {
                 .unwrap()
                 .data;
             let _: () = context.commit().await?;
-            Ok::<(std::string::String, i32), eyre::Report>((access_token, user_to_update.id))
+            Ok::<(std::string::String, Uuid), eyre::Report>((access_token, user_to_update.id))
         }
         .await
         .unwrap();
@@ -288,7 +303,7 @@ mod update_user_tests {
         // Arrange
         let test_app = TestApp::spawn_app().await;
         let client = Client::new();
-        let non_existent_id = 9999;
+        let non_existent_id = Uuid::from_u128(9999);
 
         let access_token = async {
             let mut context = Context::builder(test_app.begin_transaction().await).build();
@@ -327,6 +342,7 @@ mod search_user_tests {
     };
     use reqwest::{Client, StatusCode};
     use serde_json::Value;
+    use uuid::Uuid;
 
     use crate::setup::{
         app::TestApp,
@@ -367,7 +383,7 @@ mod search_user_tests {
                 .unwrap()
                 .data;
             let _: () = context.commit().await?;
-            Ok::<(std::string::String, i32), eyre::Report>((access_token, user1.id))
+            Ok::<(std::string::String, Uuid), eyre::Report>((access_token, user1.id))
         }
         .await
         .unwrap();
@@ -389,8 +405,8 @@ mod search_user_tests {
         let items = result.get("items").unwrap().as_array().unwrap();
         assert_eq!(items.len(), 1);
         assert_eq!(
-            items[0].get("id").unwrap().as_i64().unwrap(),
-            user1_id as i64
+            items[0].get("id").unwrap().as_str().unwrap(),
+            user1_id.to_string()
         );
     }
 
@@ -669,6 +685,7 @@ mod profile_avatar_tests {
     use axum_toasty::core::context::Context;
     use reqwest::{Client, StatusCode};
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::{app::TestApp, fixture::login_normal_user};
 
@@ -680,7 +697,7 @@ mod profile_avatar_tests {
     }
 
     // Presigns and writes the file as the client would; returns the upload id.
-    async fn upload_avatar(test_app: &TestApp, token: &str) -> i64 {
+    async fn upload_avatar(test_app: &TestApp, token: &str) -> Uuid {
         let storage = test_app.storage.clone().unwrap();
         let presigned: Value = Client::new()
             .post(format!(
@@ -704,7 +721,11 @@ mod profile_avatar_tests {
             .content_type("image/png")
             .await
             .unwrap();
-        presigned["upload_id"].as_i64().unwrap()
+        presigned["upload_id"]
+            .as_str()
+            .unwrap()
+            .parse::<Uuid>()
+            .unwrap()
     }
 
     async fn patch_profile(test_app: &TestApp, token: &str, body: Value) -> reqwest::Response {
@@ -717,7 +738,7 @@ mod profile_avatar_tests {
             .unwrap()
     }
 
-    async fn set_avatar(test_app: &TestApp, token: &str, upload_id: i64) -> String {
+    async fn set_avatar(test_app: &TestApp, token: &str, upload_id: Uuid) -> String {
         let response = patch_profile(test_app, token, json!({"avatar_upload_id": upload_id})).await;
         assert_eq!(response.status(), StatusCode::OK);
         let body: Value = response.json().await.unwrap();
@@ -770,10 +791,11 @@ mod admin_management_tests {
     };
     use reqwest::{Client, StatusCode};
     use serde_json::{Value, json};
+    use uuid::Uuid;
 
     use crate::setup::{app::TestApp, fixture::login_admin_user};
 
-    async fn setup() -> (TestApp, String, i32) {
+    async fn setup() -> (TestApp, String, Uuid) {
         let test_app = TestApp::spawn_app().await;
         let mut context = Context::builder(test_app.begin_transaction().await).build();
         let (token, _) = login_admin_user(&mut context).await;
@@ -860,7 +882,7 @@ mod admin_management_tests {
     }
 
     /// Signs up a member and returns their id and token pair.
-    async fn member(test_app: &TestApp, email: &str) -> (i64, String, String) {
+    async fn member(test_app: &TestApp, email: &str) -> (Uuid, String, String) {
         let tokens: Value = crate::setup::fixture::sign_up(
             test_app,
             &json!({"email": email, "password": "password123@", "first_name": "Mem"}),
@@ -879,7 +901,7 @@ mod admin_management_tests {
             .await
             .unwrap();
         (
-            profile["id"].as_i64().unwrap(),
+            profile["id"].as_str().unwrap().parse::<Uuid>().unwrap(),
             tokens["access"].as_str().unwrap().to_string(),
             tokens["refresh"].as_str().unwrap().to_string(),
         )
@@ -1081,7 +1103,7 @@ mod admin_management_tests {
             .json()
             .await
             .unwrap();
-        let user_id = created["id"].as_i64().unwrap() as i32;
+        let user_id = created["id"].as_str().unwrap().parse::<Uuid>().unwrap();
 
         let context = Context::builder(test_app.begin_transaction().await).build();
         upload_repository::create(
@@ -1142,7 +1164,7 @@ mod admin_management_tests {
             .json()
             .await
             .unwrap();
-        let user_id = created["id"].as_i64().unwrap() as i32;
+        let user_id = created["id"].as_str().unwrap().parse::<Uuid>().unwrap();
 
         let context = Context::builder(test_app.begin_transaction().await).build();
         for (key, size, status, share) in [
@@ -1180,5 +1202,51 @@ mod admin_management_tests {
         assert_eq!(storage["file_count"], 1);
         assert_eq!(storage["used_bytes"], 8);
         assert_eq!(storage["shared_count"], 1);
+    }
+}
+
+mod delete_account_tests {
+    use axum_toasty::core::context::Context;
+    use reqwest::{Client, StatusCode};
+    use serde_json::json;
+
+    use crate::setup::{app::TestApp, fixture::login_normal_user};
+
+    #[tokio::test]
+    async fn test_delete_own_account_needs_password() {
+        let test_app = TestApp::spawn_app().await;
+        let client = Client::new();
+        let mut context = Context::builder(test_app.begin_transaction().await).build();
+        let (token, _) = login_normal_user(&mut context).await;
+        context.commit().await.unwrap();
+        let url = format!("http://{}/api/v1/user/profile/", test_app.base_url);
+
+        let wrong = client
+            .delete(&url)
+            .bearer_auth(&token)
+            .json(&json!({ "confirmation": "nope" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(wrong.status(), StatusCode::BAD_REQUEST);
+
+        let deleted = client
+            .delete(&url)
+            .bearer_auth(&token)
+            .json(&json!({ "confirmation": "user_password" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+        assert!(
+            deleted
+                .headers()
+                .get_all("set-cookie")
+                .iter()
+                .any(|cookie| cookie.to_str().unwrap().starts_with("refresh_token=;"))
+        );
+
+        let after = client.get(&url).bearer_auth(&token).send().await.unwrap();
+        assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
     }
 }

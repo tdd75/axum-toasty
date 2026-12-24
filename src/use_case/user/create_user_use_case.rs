@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use uuid::Uuid;
 
 use crate::{
     constant::ROLE_USER,
@@ -10,7 +11,7 @@ use crate::{
     model::user::User,
     repository::user_repository,
     service::user_service,
-    util::password,
+    util::auth::password,
 };
 
 pub async fn execute(
@@ -36,7 +37,7 @@ pub async fn execute(
         .map_err(ErrorDTO::map_internal_error)?;
 
     let user = User {
-        id: 0,
+        id: Uuid::nil(),
         email: user_service::normalize_email(&dto.email),
         password: hashed_password,
         role,

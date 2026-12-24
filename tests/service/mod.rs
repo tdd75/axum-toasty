@@ -1,2 +1,2 @@
-mod test_auth_service;
+mod auth;
 mod test_user_service;

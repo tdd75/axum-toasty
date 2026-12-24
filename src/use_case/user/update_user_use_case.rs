@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -13,7 +14,7 @@ use crate::{
 
 pub async fn execute(
     context: &Context,
-    id: i32,
+    id: Uuid,
     dto: UserUpdateDTO,
     fields: Vec<String>,
 ) -> Result<ResponseDTO<UserDTO>, ErrorDTO> {

@@ -7,6 +7,7 @@ use axum_toasty::core::broadcast::websocket::{
 use serde_json::json;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::sync::mpsc;
+use uuid::Uuid;
 
 use crate::setup::WEBSOCKET_TEST_LOCK;
 
@@ -119,7 +120,7 @@ async fn broadcasts_to_all_registered_tasks() {
 async fn user_websocket_compat_functions_use_user_channel() {
     let _guard = WEBSOCKET_TEST_LOCK.lock().await;
     clear_registry().await;
-    let user_id = TEST_COUNTER.fetch_add(1, Ordering::SeqCst) as i32 + 10000;
+    let user_id = Uuid::now_v7();
     let (tx, mut rx) = mpsc::unbounded_channel();
 
     register_user_websocket(user_id, tx).await;

@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use rust_i18n::t;
+use uuid::Uuid;
 
 use crate::{
     constant::{UPLOAD_STATUS_CANCELLED, UPLOAD_STATUS_EXPORTING, UPLOAD_STATUS_PENDING},
@@ -14,7 +15,7 @@ use crate::{
 /// Cancels a queued or running export (its task stops within a few seconds), or deletes a finished export's zip.
 pub async fn execute(
     context: &Context,
-    user_id: i32,
+    user_id: Uuid,
     task_id: &str,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     let upload =

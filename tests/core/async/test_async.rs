@@ -1,4 +1,5 @@
 use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 
 use async_trait::async_trait;
 
@@ -62,7 +63,7 @@ async fn publishes_task_with_custom_priority() {
     publish_task_with_priority(
         &producer,
         TaskType::ProcessUserRegistration {
-            user_id: 42,
+            user_id: Uuid::from_u128(42),
             locale: "en".to_string(),
         },
         TaskPriority::High,

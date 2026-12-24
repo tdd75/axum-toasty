@@ -5,6 +5,7 @@ use std::backtrace::Backtrace;
 use crate::config::app::AppState;
 use crate::core::context::Context;
 use crate::core::dto::error_dto::ErrorDTO;
+use crate::core::layer::auth_layer::CurrentSession;
 use crate::core::layer::lang_layer::RequestLocale;
 use crate::model::user::User;
 
@@ -24,6 +25,10 @@ pub async fn transaction_middleware(
     })?;
 
     let current_user = req.extensions().get::<User>().cloned();
+    let session_id = req
+        .extensions()
+        .get::<CurrentSession>()
+        .and_then(|session| session.0);
     let locale = req
         .extensions()
         .get::<RequestLocale>()
@@ -35,6 +40,9 @@ pub async fn transaction_middleware(
     }
     if let Some(current_user) = current_user {
         context_builder = context_builder.user(current_user);
+    }
+    if let Some(session_id) = session_id {
+        context_builder = context_builder.session_id(session_id);
     }
     if let Some(producer) = app_state.producer.clone() {
         context_builder = context_builder.producer(producer);

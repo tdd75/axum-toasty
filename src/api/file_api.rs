@@ -5,6 +5,7 @@ use axum::{
     extract::{Path, Query},
     response::Redirect,
 };
+use uuid::Uuid;
 
 use crate::{
     core::{
@@ -12,16 +13,15 @@ use crate::{
         dto::{error_dto::ErrorDTO, response_dto::ResponseDTO},
     },
     dto::file_dto::{
-        FileConflictCheckDTO, FileConflictDTO, FileCoverDTO, FileCoverFindDTO,
-        FileCoverFindTaskDTO, FileCreateDTO, FileDTO, FileExportDTO, FileExportTaskDTO,
-        FileListDTO, FileMoveDTO, FileSearchParamsDTO, FileUpdateDTO,
+        FileConflictCheckDTO, FileConflictDTO, FileCreateDTO, FileDTO, FileExportDTO,
+        FileExportTaskDTO, FileListDTO, FileMoveDTO, FileSearchParamsDTO, FileUpdateDTO,
     },
     model::user::User,
     use_case::file::{
         cancel_export_use_case, check_file_conflicts_use_case, create_file_use_case,
-        delete_file_use_case, export_file_use_case, find_file_cover_use_case, get_file_use_case,
-        move_file_use_case, open_shared_file_use_case, search_file_use_case, share_file_use_case,
-        unshare_file_use_case, update_file_cover_use_case, update_file_use_case,
+        delete_file_use_case, export_file_use_case, get_file_use_case, move_file_use_case,
+        open_shared_file_use_case, search_file_use_case, share_file_use_case,
+        unshare_file_use_case, update_file_use_case,
     },
 };
 
@@ -61,12 +61,12 @@ pub async fn create_file(
     path = "/api/v1/file/{id}/",
     tags = ["File"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::OK, body = FileDTO)),
 )]
 pub async fn get_file(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
     get_file_use_case::execute(&context, id).await
 }
@@ -76,13 +76,13 @@ pub async fn get_file(
     path = "/api/v1/file/{id}/",
     tags = ["File"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     request_body(content = FileUpdateDTO),
     responses((status = StatusCode::OK, body = FileDTO)),
 )]
 pub async fn update_file(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
     Json(dto): Json<FileUpdateDTO>,
 ) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
     update_file_use_case::execute(&context, id, dto).await
@@ -93,12 +93,12 @@ pub async fn update_file(
     path = "/api/v1/file/{id}/",
     tags = ["File"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn delete_file(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     delete_file_use_case::execute(&context, id).await
 }
@@ -172,12 +172,12 @@ pub async fn check_file_conflicts(
     path = "/api/v1/file/{id}/share/",
     tags = ["File"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::OK, body = FileDTO)),
 )]
 pub async fn share_file(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
     share_file_use_case::execute(&context, id).await
 }
@@ -187,12 +187,12 @@ pub async fn share_file(
     path = "/api/v1/file/{id}/share/",
     tags = ["File"],
     security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
+    params(("id" = Uuid, Path)),
     responses((status = StatusCode::NO_CONTENT)),
 )]
 pub async fn unshare_file(
     Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
+    Path(id): Path<Uuid>,
 ) -> Result<ResponseDTO<()>, ErrorDTO> {
     unshare_file_use_case::execute(&context, id).await
 }
@@ -211,37 +211,4 @@ pub async fn open_shared_file(
     open_shared_file_use_case::execute(&context, &token)
         .await
         .map(|url| Redirect::temporary(&url))
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/v1/file/{id}/cover/",
-    tags = ["File"],
-    security(("bearer_auth" = [])),
-    params(("id" = i32, Path)),
-    request_body(content = FileCoverDTO),
-    responses((status = StatusCode::OK, body = FileDTO)),
-)]
-pub async fn update_file_cover(
-    Extension(context): Extension<Context>,
-    Path(id): Path<i32>,
-    Json(dto): Json<FileCoverDTO>,
-) -> Result<ResponseDTO<FileDTO>, ErrorDTO> {
-    update_file_cover_use_case::execute(&context, id, dto).await
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/v1/file/cover/find/",
-    tags = ["File"],
-    security(("bearer_auth" = [])),
-    request_body(content = FileCoverFindDTO),
-    responses((status = StatusCode::ACCEPTED, body = FileCoverFindTaskDTO)),
-)]
-pub async fn find_file_cover(
-    Extension(current_user): Extension<User>,
-    Extension(context): Extension<Context>,
-    Json(dto): Json<FileCoverFindDTO>,
-) -> Result<ResponseDTO<FileCoverFindTaskDTO>, ErrorDTO> {
-    find_file_cover_use_case::execute(&context, current_user.id, dto).await
 }

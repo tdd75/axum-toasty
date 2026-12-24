@@ -1,10 +1,11 @@
 use crate::model::user::User;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
+use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct UserSimpleDTO {
-    pub id: i32,
+    pub id: Uuid,
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
@@ -25,7 +26,7 @@ impl From<User> for UserSimpleDTO {
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct UserDTO {
-    pub id: i32,
+    pub id: Uuid,
     pub email: String,
     pub first_name: Option<String>,
     pub last_name: Option<String>,
@@ -168,4 +169,10 @@ pub struct UserRoleDTO {
 pub struct UserQuotaDTO {
     /// `null` returns the user to the default quota.
     pub quota_bytes: Option<u64>,
+}
+
+/// Proof for deleting your own account: the password, or the email for accounts without one.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct DeleteAccountDTO {
+    pub confirmation: String,
 }

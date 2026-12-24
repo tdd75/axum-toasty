@@ -5,8 +5,8 @@ use uuid::Uuid;
 use crate::{
     config::setting::Setting,
     core::{context::Context, dto::error_dto::ErrorDTO},
-    service::auth_service,
-    util::google_oauth,
+    service::auth::google_service,
+    util::google,
 };
 
 pub struct GoogleLoginStart {
@@ -23,9 +23,9 @@ pub fn execute(context: &Context) -> Result<GoogleLoginStart, ErrorDTO> {
         )
     })?;
     let state = Uuid::new_v4().simple().to_string();
-    let url = google_oauth::authorize_url(
+    let url = google::oauth::authorize_url(
         client_id,
-        &auth_service::google_redirect_uri(&setting),
+        &google_service::google_redirect_uri(&setting),
         &state,
     );
     Ok(GoogleLoginStart { state, url })

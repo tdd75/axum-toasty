@@ -1,6 +1,7 @@
 use axum_toasty::core::context::Context;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::setup::{app::TestApp, fixture::login_normal_user};
 
@@ -29,7 +30,7 @@ async fn test_presign_upload_returns_put_url() {
 
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value = response.json().await.unwrap();
-    assert!(body["upload_id"].as_i64().unwrap() > 0);
+    assert!(body["upload_id"].as_str().unwrap().parse::<Uuid>().is_ok());
     assert_eq!(body["method"], "PUT");
     assert!(body["upload_url"].as_str().unwrap().ends_with(".webp"));
     assert_eq!(body["headers"]["content-type"], "image/webp");
@@ -76,9 +77,10 @@ async fn test_unverified_user_has_no_session() {
     .await
     .unwrap();
     context.commit().await.unwrap();
-    let (token, _) = axum_toasty::service::auth_service::generate_token_pair(user.id, true)
-        .await
-        .unwrap();
+    let (token, _) =
+        axum_toasty::service::auth::session_service::generate_token_pair(user.id, true)
+            .await
+            .unwrap();
 
     let response = Client::new()
         .post(format!(
@@ -116,7 +118,8 @@ async fn test_cancel_upload_frees_reserved_space() {
         .unwrap();
     let url = format!(
         "http://{}/api/v1/upload/{}/",
-        test_app.base_url, presigned["upload_id"]
+        test_app.base_url,
+        presigned["upload_id"].as_str().unwrap()
     );
 
     let response = client
